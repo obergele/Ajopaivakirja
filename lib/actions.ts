@@ -1,11 +1,14 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requirePasswordHash } from "@/lib/env";
-import { clearSession, createSession } from "@/lib/session";
+import { clearSession, createSession, requireSession } from "@/lib/session";
 import { db } from "@/lib/supabase";
+import { tripInterval } from "@/lib/time";
+import { validateTrip, type Errors } from "@/lib/validation";
 
 const MAX_FAILURES = 5;
 const WINDOW_MINUTES = 15;
@@ -54,4 +57,64 @@ export async function login(
 export async function logout(): Promise<void> {
   await clearSession();
   redirect("/kirjaudu");
+}
+
+/** Failed actions hand back field-keyed Finnish messages; success redirects. */
+export type SaveResult = { ok: false; errors: Errors };
+
+export async function logTrip(input: unknown): Promise<SaveResult> {
+  await requireSession();
+
+  const validated = validateTrip(input);
+  if (!validated.ok) return { ok: false, errors: validated.errors };
+
+  const trip = validated.value;
+  const interval = tripInterval(
+    trip.tripDate,
+    trip.departureTime,
+    trip.returnTime,
+  );
+
+  const { error } = await db().from("trips").insert({
+    trip_date: trip.tripDate,
+    odometer_start: trip.odometerStart,
+    odometer_end: trip.odometerEnd,
+    started_at: interval.startedAt.toISOString(),
+    ended_at: interval.endedAt.toISOString(),
+    purpose: trip.purpose,
+    route: trip.route,
+    origin: trip.origin,
+    route_text: trip.routeText,
+    break_at_home_or_practice: trip.breakAtHomeOrPractice,
+    entry_mode: "single",
+  });
+
+  if (error) {
+    return { ok: false, errors: { form: `Tallennus epäonnistui: ${error.message}` } };
+  }
+
+  // Every name the trip used, start point included, feeds the autocomplete.
+  // The trip itself is already saved, so a failure here must not fail the save
+  // or ask the user to re-enter anything — it only costs a suggestion.
+  const names = [trip.origin, ...trip.route].filter(
+    (name): name is string => Boolean(name),
+  );
+  if (names.length > 0) {
+    const { error: placesError } = await db().rpc("record_places", {
+      p_names: names,
+    });
+    if (placesError) {
+      console.error("record_places epäonnistui:", placesError.message);
+    }
+  }
+
+  revalidatePath("/");
+  revalidatePath("/tilastot");
+
+  // Outside any try/catch: redirect() signals by throwing. The confirmation
+  // travels in the URL so the page re-renders with a fresh odometer and an
+  // empty form rather than reusing the just-submitted state.
+  redirect(
+    `/?tallennettu=${trip.distanceKm}&mittari=${trip.odometerEnd}`,
+  );
 }
