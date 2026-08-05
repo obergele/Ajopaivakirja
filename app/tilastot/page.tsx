@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { logout } from "@/lib/actions";
 import {
   currentOdometer,
   longTripsWithoutBreak,
@@ -141,6 +142,16 @@ export default async function StatsPage({ searchParams }: Props) {
           </ul>
         </>
       )}
+
+      {/* The only way out of the session, kept off the logging screens. */}
+      <form action={logout} className="mt-10">
+        <button
+          type="submit"
+          className="h-12 text-[15px] text-hiljainen underline underline-offset-2"
+        >
+          Kirjaudu ulos
+        </button>
+      </form>
     </main>
   );
 }
