@@ -7,7 +7,12 @@ import {
   yearStats,
   yearsWithData,
 } from "@/lib/queries";
-import { formatDayMonth, formatNumber, yearInHelsinki } from "@/lib/time";
+import {
+  formatDayMonth,
+  formatDayRange,
+  formatNumber,
+  yearInHelsinki,
+} from "@/lib/time";
 import { PURPOSE_LABELS, PURPOSES, type Purpose } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +134,11 @@ export default async function StatsPage({ searchParams }: Props) {
           <ul className="mt-2 divide-y divide-muste/10">
             {trips.map((trip) => (
               <li key={trip.id} className="py-2.5 text-[15px]">
-                <span className="luku">{formatDayMonth(trip.tripDate)}</span>
+                <span className="luku">
+                  {trip.periodStartDate
+                    ? formatDayRange(trip.periodStartDate, trip.tripDate)
+                    : formatDayMonth(trip.tripDate)}
+                </span>
                 {" · "}
                 {PURPOSE_LABELS[trip.purpose]}
                 {" · "}

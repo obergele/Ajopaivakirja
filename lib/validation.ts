@@ -227,78 +227,78 @@ export function validateTrip(input: unknown): Result<TripRecord> {
 // Bulk private drives
 // ---------------------------------------------------------------------------
 
-const bulkInputSchema = z.object({
-  rows: z.array(
-    z.object({
-      date: z.string(),
-      odometer: z.number().int().nullable(),
-    }),
-  ),
+const privatePeriodSchema = z.object({
+  startDate: z.string(),
+  endDate: z.string(),
+  odometer: z.number().int().nullable(),
 });
 
-export type BulkInput = z.infer<typeof bulkInputSchema>;
+export type PrivatePeriodInput = z.infer<typeof privatePeriodSchema>;
 
-export type BulkRecord = {
+export type PrivatePeriodRecord = {
+  periodStartDate: string;
+  /** Last day of the period. Year grouping keys off this, as for any trip. */
   tripDate: string;
   odometerStart: number;
   odometerEnd: number;
+  days: number;
+  distanceKm: number;
 };
 
 /**
- * Sorts the days ascending and chains each one's start reading off the previous
- * day's end, beginning from the current odometer. Error keys stay pinned to the
- * row index the user actually sees, not the sorted position.
+ * A holiday or a weekend is one stretch of private driving, not a set of daily
+ * journeys. The odometer says how far the car went between two readings; how
+ * that divided across the days is not something the driver recorded, so the
+ * period is stored whole rather than split into invented daily figures.
  */
-export function validateBulk(
+export function validatePrivatePeriod(
   input: unknown,
   currentOdometer: number,
-): Result<BulkRecord[]> {
-  const parsed = bulkInputSchema.safeParse(input);
+): Result<PrivatePeriodRecord> {
+  const parsed = privatePeriodSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, errors: { form: "Tarkista syöte." } };
   }
 
-  const { rows } = parsed.data;
+  const { startDate, endDate, odometer } = parsed.data;
   const errors: Errors = {};
 
-  if (rows.length === 0) {
-    return { ok: false, errors: { form: "Lisää vähintään yksi päivä." } };
+  if (!DATE_PATTERN.test(startDate)) {
+    errors.startDate = "Anna päivämäärä.";
+  }
+  if (!DATE_PATTERN.test(endDate)) {
+    errors.endDate = "Anna päivämäärä.";
+  }
+  if (!errors.startDate && !errors.endDate && startDate > endDate) {
+    errors.startDate = "Jakson alku ei voi olla sen loppua myöhemmin.";
   }
 
-  rows.forEach((row, i) => {
-    if (!DATE_PATTERN.test(row.date)) {
-      errors[`rows.${i}.date`] = "Anna päivämäärä.";
-    }
-    if (row.odometer === null || row.odometer < 0) {
-      errors[`rows.${i}.odometer`] = "Anna mittarilukema.";
-    }
-  });
-
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-
-  const sorted = rows
-    .map((row, i) => ({ ...row, i }))
-    .sort((a, b) => (a.date === b.date ? a.i - b.i : a.date < b.date ? -1 : 1));
-
-  const records: BulkRecord[] = [];
-  let previous = currentOdometer;
-
-  for (const row of sorted) {
-    const reading = row.odometer!;
-    if (reading <= previous) {
-      errors[`rows.${row.i}.odometer`] =
-        `Mittarilukeman on oltava suurempi kuin edellinen (${previous} km).`;
-      break;
-    }
-    records.push({
-      tripDate: row.date,
-      odometerStart: previous,
-      odometerEnd: reading,
-    });
-    previous = reading;
+  if (odometer === null || odometer < 0) {
+    errors.odometer = "Anna mittarilukema.";
+  } else if (odometer <= currentOdometer) {
+    errors.odometer = `Mittarilukeman on oltava suurempi kuin edellinen (${currentOdometer} km).`;
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
-  return { ok: true, value: records };
+  return {
+    ok: true,
+    value: {
+      periodStartDate: startDate,
+      tripDate: endDate,
+      odometerStart: currentOdometer,
+      odometerEnd: odometer!,
+      days: countDays(startDate, endDate),
+      distanceKm: odometer! - currentOdometer,
+    },
+  };
+}
+
+/** Inclusive day count: a period ending the day it started is one day. */
+export function countDays(startDate: string, endDate: string): number {
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  const [ey, em, ed] = endDate.split("-").map(Number);
+  const start = Date.UTC(sy, sm - 1, sd);
+  const end = Date.UTC(ey, em - 1, ed);
+  return Math.round((end - start) / 86_400_000) + 1;
 }

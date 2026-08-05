@@ -8,7 +8,11 @@ import { requirePasswordHash } from "@/lib/env";
 import { clearSession, createSession, requireSession } from "@/lib/session";
 import { db } from "@/lib/supabase";
 import { tripInterval } from "@/lib/time";
-import { validateBulk, validateTrip, type Errors } from "@/lib/validation";
+import {
+  validatePrivatePeriod,
+  validateTrip,
+  type Errors,
+} from "@/lib/validation";
 import { currentOdometer } from "@/lib/queries";
 
 const MAX_FAILURES = 5;
@@ -126,27 +130,25 @@ export async function logPrivateDrives(input: unknown): Promise<SaveResult> {
   // Chained server-side off the authoritative reading, never off whatever the
   // client believed the odometer was when the page was rendered.
   const odometer = await currentOdometer();
-  const validated = validateBulk(input, odometer);
+  const validated = validatePrivatePeriod(input, odometer);
   if (!validated.ok) return { ok: false, errors: validated.errors };
 
-  const rows = validated.value;
+  const period = validated.value;
 
-  // One call, so a partial batch can never land.
-  const { error } = await db().from("trips").insert(
-    rows.map((row) => ({
-      trip_date: row.tripDate,
-      odometer_start: row.odometerStart,
-      odometer_end: row.odometerEnd,
-      started_at: null,
-      ended_at: null,
-      purpose: "Y",
-      route: [],
-      origin: null,
-      route_text: null,
-      break_at_home_or_practice: false,
-      entry_mode: "bulk",
-    })),
-  );
+  const { error } = await db().from("trips").insert({
+    trip_date: period.tripDate,
+    period_start_date: period.periodStartDate,
+    odometer_start: period.odometerStart,
+    odometer_end: period.odometerEnd,
+    started_at: null,
+    ended_at: null,
+    purpose: "Y",
+    route: [],
+    origin: null,
+    route_text: null,
+    break_at_home_or_practice: false,
+    entry_mode: "bulk",
+  });
 
   if (error) {
     return { ok: false, errors: { form: `Tallennus epäonnistui: ${error.message}` } };
@@ -156,9 +158,7 @@ export async function logPrivateDrives(input: unknown): Promise<SaveResult> {
   revalidatePath("/yksityisajot");
   revalidatePath("/tilastot");
 
-  const totalKm = rows.reduce(
-    (sum, row) => sum + (row.odometerEnd - row.odometerStart),
-    0,
+  redirect(
+    `/yksityisajot?paivia=${period.days}&km=${period.distanceKm}`,
   );
-  redirect(`/yksityisajot?paivia=${rows.length}&km=${totalKm}`);
 }

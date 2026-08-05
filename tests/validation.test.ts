@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildRouteText,
   cleanName,
+  countDays,
   isCommuteRoute,
   isRouteUntouched,
   reverseRoute,
   routeForPurposeChange,
-  validateBulk,
+  validatePrivatePeriod,
   validateTrip,
   type TripInput,
 } from "@/lib/validation";
@@ -336,120 +337,126 @@ describe("validateTrip — times and route", () => {
   });
 });
 
-describe("validateBulk — odometer chaining", () => {
-  it("chains three days off the current reading", () => {
-    const r = validateBulk(
-      {
-        rows: [
-          { date: "2026-03-10", odometer: 100050 },
-          { date: "2026-03-11", odometer: 100120 },
-          { date: "2026-03-12", odometer: 100200 },
-        ],
-      },
-      100000,
-    );
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.value).toEqual([
-      { tripDate: "2026-03-10", odometerStart: 100000, odometerEnd: 100050 },
-      { tripDate: "2026-03-11", odometerStart: 100050, odometerEnd: 100120 },
-      { tripDate: "2026-03-12", odometerStart: 100120, odometerEnd: 100200 },
-    ]);
-    const total = r.value.reduce(
-      (sum, row) => sum + (row.odometerEnd - row.odometerStart),
-      0,
-    );
-    expect(total).toBe(200);
+describe("countDays", () => {
+  it("counts a single day as one", () => {
+    expect(countDays("2026-08-02", "2026-08-02")).toBe(1);
   });
 
-  it("sorts rows by date before chaining", () => {
-    const r = validateBulk(
-      {
-        rows: [
-          { date: "2026-03-12", odometer: 100200 },
-          { date: "2026-03-10", odometer: 100050 },
-          { date: "2026-03-11", odometer: 100120 },
-        ],
-      },
-      100000,
-    );
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.value.map((row) => row.tripDate)).toEqual([
-      "2026-03-10",
-      "2026-03-11",
-      "2026-03-12",
-    ]);
-    expect(r.value[0].odometerStart).toBe(100000);
+  it("counts a weekend as two", () => {
+    expect(countDays("2026-08-01", "2026-08-02")).toBe(2);
   });
 
-  it("rejects a first reading at or below the current odometer", () => {
-    const r = validateBulk(
-      { rows: [{ date: "2026-03-10", odometer: 100000 }] },
-      100000,
-    );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.errors["rows.0.odometer"]).toBe(
-      "Mittarilukeman on oltava suurempi kuin edellinen (100000 km).",
-    );
+  it("counts across a month boundary", () => {
+    expect(countDays("2026-07-31", "2026-08-02")).toBe(3);
   });
 
-  it("rejects readings that do not strictly increase", () => {
-    const r = validateBulk(
-      {
-        rows: [
-          { date: "2026-03-10", odometer: 100050 },
-          { date: "2026-03-11", odometer: 100050 },
-        ],
-      },
-      100000,
-    );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.errors["rows.1.odometer"]).toBe(
-      "Mittarilukeman on oltava suurempi kuin edellinen (100050 km).",
-    );
+  it("counts across a year boundary", () => {
+    expect(countDays("2025-12-30", "2026-01-02")).toBe(4);
   });
 
-  it("pins the error to the row index the user sees, not the sorted one", () => {
-    const r = validateBulk(
-      {
-        rows: [
-          // Displayed second but chronologically first; it is the bad one.
-          { date: "2026-03-12", odometer: 100200 },
-          { date: "2026-03-10", odometer: 99000 },
-        ],
-      },
-      100000,
-    );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.errors["rows.1.odometer"]).toBe(
-      "Mittarilukeman on oltava suurempi kuin edellinen (100000 km).",
-    );
-    expect(r.errors["rows.0.odometer"]).toBeUndefined();
-  });
-
-  it("requires a reading on every row", () => {
-    const r = validateBulk(
-      {
-        rows: [
-          { date: "2026-03-10", odometer: 100050 },
-          { date: "2026-03-11", odometer: null },
-        ],
-      },
-      100000,
-    );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.errors["rows.1.odometer"]).toBe("Anna mittarilukema.");
-  });
-
-  it("requires at least one day", () => {
-    const r = validateBulk({ rows: [] }, 100000);
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.errors.form).toBe("Lisää vähintään yksi päivä.");
+  it("is unaffected by the DST changeovers it spans", () => {
+    expect(countDays("2026-03-28", "2026-03-30")).toBe(3);
+    expect(countDays("2026-10-24", "2026-10-26")).toBe(3);
   });
 });
+
+describe("validatePrivatePeriod", () => {
+  it("records the whole period as one entry", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "2026-08-01", endDate: "2026-08-02", odometer: 126590 },
+      125590,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value).toEqual({
+      periodStartDate: "2026-08-01",
+      tripDate: "2026-08-02",
+      odometerStart: 125590,
+      odometerEnd: 126590,
+      days: 2,
+      distanceKm: 1000,
+    });
+  });
+
+  it("does not split the distance across the days", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "2026-08-01", endDate: "2026-08-07", odometer: 126590 },
+      125590,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // Seven days, still one figure: nobody recorded the daily breakdown.
+    expect(r.value.days).toBe(7);
+    expect(r.value.distanceKm).toBe(1000);
+  });
+
+  it("accepts a period of a single day", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "2026-08-02", endDate: "2026-08-02", odometer: 125690 },
+      125590,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.days).toBe(1);
+    expect(r.value.distanceKm).toBe(100);
+  });
+
+  it("stores the last day as trip_date, so the year grouping is unchanged", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "2025-12-30", endDate: "2026-01-02", odometer: 126000 },
+      125590,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.tripDate).toBe("2026-01-02");
+    expect(r.value.periodStartDate).toBe("2025-12-30");
+  });
+
+  it("rejects a reading at or below the current odometer", () => {
+    for (const reading of [125590, 125000]) {
+      const r = validatePrivatePeriod(
+        { startDate: "2026-08-01", endDate: "2026-08-02", odometer: reading },
+        125590,
+      );
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.errors.odometer).toBe(
+        "Mittarilukeman on oltava suurempi kuin edellinen (125590 km).",
+      );
+    }
+  });
+
+  it("requires a reading", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "2026-08-01", endDate: "2026-08-02", odometer: null },
+      125590,
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.odometer).toBe("Anna mittarilukema.");
+  });
+
+  it("rejects a period that ends before it starts", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "2026-08-05", endDate: "2026-08-02", odometer: 126590 },
+      125590,
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.startDate).toBe(
+      "Jakson alku ei voi olla sen loppua myöhemmin.",
+    );
+  });
+
+  it("requires both dates", () => {
+    const r = validatePrivatePeriod(
+      { startDate: "", endDate: "", odometer: 126590 },
+      125590,
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.startDate).toBe("Anna päivämäärä.");
+    expect(r.errors.endDate).toBe("Anna päivämäärä.");
+  });
+});
+

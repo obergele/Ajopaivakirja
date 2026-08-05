@@ -36,8 +36,16 @@ näyttää siitä huomautuksen. Ajo tilastoituu sille vuodelle, jona se **alkoi*
 Työajoista kysytään lisäksi, kävitkö matkan aikana kotona tai vastaanotolla.
 Tästä kertyy Tilastot-sivun seurattava luku.
 
-**Yksityisajot** — usean päivän kirjaus kerralla. Yksi rivi per päivä: päivämäärä
-ja sen päivän lopun mittarilukema. Lukemien on kasvettava päivä päivältä.
+**Yksityisajot** — lomille ja viikonlopuille, eli jaksoille joilla ei ole yhtään
+työhön liittyvää ajoa. Anna jakson viimeinen päivä ja mittarilukema sinä päivänä.
+Jakso alkaa oletuksena seuraavasta päivästä edellisen kirjatun ajon jälkeen, ja
+alkupäivää voi muuttaa.
+
+Koko jakso tallentuu **yhtenä kirjauksena**, ei päiväkohtaisina riveinä. Jos ajat
+viikonlopun aikana 1 000 km, tietokantaan menee yksi rivi: 1 000 km välillä
+lauantai–sunnuntai. Kilometrejä ei jaeta päiville, koska sitä jakoa ei ole
+kirjattu mistään — mittarilukema kertoo vain matkan kahden lukeman välillä.
+Tilastoissa jakso näkyy muodossa `1.–2.8. · Yksityisajo · 1 000 km`.
 
 **Tilastot** — kuluvan vuoden kilometrit tarkoituksittain, yhteissumma, yli 6 h
 kestäneet työajot ilman käyntiä kotona tai vastaanotolla, ja kymmenen viimeisintä
@@ -103,9 +111,9 @@ Vanhat istunnot pysyvät voimassa, koska ne on allekirjoitettu
 ## Tunnettu rajoitus: yksityisajojen jälkikirjaus
 
 Mittarilukema ketjutetaan aina korkeimmasta tallennetusta lukemasta. Siksi
-yksityisajopäivät on kirjattava **ennen** niitä myöhempiä ajoja, joiden lukema on
-jo suurempi. Jos yrität täydentää menneitä päiviä jälkikäteen sen jälkeen kun
-uudempi ajo on jo tallennettu, validointi hylkää rivit.
+yksityisajojakso on kirjattava **ennen** niitä myöhempiä ajoja, joiden lukema on
+jo suurempi. Jos yrität täydentää mennyttä jaksoa jälkikäteen sen jälkeen kun
+uudempi ajo on jo tallennettu, validointi hylkää kirjauksen.
 
 Yhdelle käyttäjälle tämä on siedettävää. Korjaus vaatisi päiväkohtaisen
 lukemahistorian.

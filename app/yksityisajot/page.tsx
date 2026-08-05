@@ -1,6 +1,6 @@
-import BulkForm from "@/components/BulkForm";
-import { currentOdometer } from "@/lib/queries";
-import { formatNumber, todayInHelsinki } from "@/lib/time";
+import PrivatePeriodForm from "@/components/PrivatePeriodForm";
+import { currentOdometer, lastTripDate } from "@/lib/queries";
+import { addDays, formatNumber, todayInHelsinki } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,17 @@ type Props = {
 
 export default async function PrivateDrivesPage({ searchParams }: Props) {
   const params = await searchParams;
-  const odometer = await currentOdometer();
+  const [odometer, lastDate] = await Promise.all([
+    currentOdometer(),
+    lastTripDate(),
+  ]);
+
+  const today = todayInHelsinki();
+
+  // The period picks up where the record leaves off: the day after the last
+  // logged trip. Never later than today, and just today when nothing is logged.
+  const dayAfterLast = lastDate ? addDays(lastDate, 1) : today;
+  const defaultStartDate = dayAfterLast > today ? today : dayAfterLast;
 
   const savedDays = Number(params.paivia);
   const savedKm = Number(params.km);
@@ -32,14 +42,20 @@ export default async function PrivateDrivesPage({ searchParams }: Props) {
         Kirjaa yksityisajoja
       </h1>
       <p className="mt-2 text-[15px] text-hiljainen">
-        Lisää yksi rivi jokaiselta päivältä. Anna päivän lopun mittarilukema.
+        Lomille ja viikonlopuille. Anna jakson viimeinen päivä ja mittarilukema
+        sinä päivänä — kilometrit kirjautuvat koko jaksolle.
       </p>
       <p className="luku mt-4 text-sm text-hiljainen">
         Mittarilukema nyt {formatNumber(odometer)} km
       </p>
 
       {/* Keyed on the reading so a save remounts the form clean. */}
-      <BulkForm key={odometer} odometer={odometer} today={todayInHelsinki()} />
+      <PrivatePeriodForm
+        key={odometer}
+        odometer={odometer}
+        defaultStartDate={defaultStartDate}
+        today={today}
+      />
     </main>
   );
 }

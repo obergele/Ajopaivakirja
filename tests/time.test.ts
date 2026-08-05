@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   clockInHelsinki,
+  daysBetween,
   formatDate,
   formatDayMonth,
+  formatDayRange,
   formatDuration,
   formatNumber,
   GROUP_SEPARATOR,
@@ -146,6 +148,20 @@ describe("display helpers", () => {
     expect(formatDayMonth("2026-03-12")).toBe("12.3.");
     expect(formatDayMonth("2026-01-05")).toBe("5.1.");
     expect(formatDate("2026-03-12")).toBe("12.3.2026");
+  });
+
+  it("counts whole days between dates", () => {
+    expect(daysBetween("2026-08-01", "2026-08-02")).toBe(1);
+    expect(daysBetween("2026-08-02", "2026-08-02")).toBe(0);
+    expect(daysBetween("2025-12-31", "2026-01-01")).toBe(1);
+    expect(daysBetween("2026-03-28", "2026-03-30")).toBe(2);
+  });
+
+  it("collapses a day range the way Finnish writes it", () => {
+    expect(formatDayRange("2026-08-01", "2026-08-02")).toBe("1.–2.8.");
+    expect(formatDayRange("2026-07-31", "2026-08-02")).toBe("31.7.–2.8.");
+    expect(formatDayRange("2026-08-02", "2026-08-02")).toBe("2.8.");
+    expect(formatDayRange("2025-12-30", "2026-01-02")).toBe("30.12.–2.1.");
   });
 
   it("groups thousands with a non-breaking space", () => {

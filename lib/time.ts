@@ -89,10 +89,34 @@ export function formatDuration(durationMin: number): string {
   return `${hours} h ${minutes} min`;
 }
 
+/** Whole days from one `YYYY-MM-DD` to another. Same day is 0. */
+export function daysBetween(from: string, to: string): number {
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  const a = Date.UTC(fy, fm - 1, fd);
+  const b = Date.UTC(ty, tm - 1, td);
+  return Math.round((b - a) / 86_400_000);
+}
+
 /** `"2026-03-12"` -> `"12.3."` for the trip list. */
 export function formatDayMonth(date: string): string {
   const [, month, day] = date.split("-").map(Number);
   return `${day}.${month}.`;
+}
+
+/**
+ * A span of days for the trip list. Collapses the shared month the way Finnish
+ * writes it: `1.–2.8.` within one month, `31.7.–2.8.` across two.
+ */
+export function formatDayRange(from: string, to: string): string {
+  if (from === to) return formatDayMonth(to);
+
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  if (sameMonth) {
+    const day = Number(from.slice(8, 10));
+    return `${day}.–${formatDayMonth(to)}`;
+  }
+  return `${formatDayMonth(from)}–${formatDayMonth(to)}`;
 }
 
 /** `"2026-03-12"` -> `"12.3.2026"`. */

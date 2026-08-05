@@ -83,6 +83,8 @@ export async function longTripsWithoutBreak(year: number): Promise<number> {
 export type TripSummary = {
   id: string;
   tripDate: string;
+  /** Set only on bulk private periods; equal to tripDate for a single day. */
+  periodStartDate: string | null;
   purpose: Purpose;
   distanceKm: number;
   routeText: string | null;
@@ -91,7 +93,7 @@ export type TripSummary = {
 export async function recentTrips(limit = 10): Promise<TripSummary[]> {
   const { data, error } = await db()
     .from("trips")
-    .select("id,trip_date,purpose,distance_km,route_text")
+    .select("id,trip_date,period_start_date,purpose,distance_km,route_text")
     .order("trip_date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -101,10 +103,27 @@ export async function recentTrips(limit = 10): Promise<TripSummary[]> {
   return (data ?? []).map((row) => ({
     id: row.id as string,
     tripDate: row.trip_date as string,
+    periodStartDate: (row.period_start_date as string | null) ?? null,
     purpose: row.purpose as Purpose,
     distanceKm: Number(row.distance_km),
     routeText: (row.route_text as string | null) ?? null,
   }));
+}
+
+/**
+ * Last day already accounted for. A new private period starts the day after,
+ * which is the default the form offers.
+ */
+export async function lastTripDate(): Promise<string | null> {
+  const { data, error } = await db()
+    .from("trips")
+    .select("trip_date")
+    .order("trip_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(`viimeisin ajopäivä epäonnistui: ${error.message}`);
+  return (data?.trip_date as string | undefined) ?? null;
 }
 
 /**
