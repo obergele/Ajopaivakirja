@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const KOHDAT = [
-  { href: "/", nimi: "Kirjaa" },
-  { href: "/yksityisajot", nimi: "Yksityisajot" },
-  { href: "/tilastot", nimi: "Tilastot" },
+// Routes stay Finnish: they are part of what the user sees.
+const TABS = [
+  { href: "/", label: "Kirjaa" },
+  { href: "/yksityisajot", label: "Yksityisajot" },
+  { href: "/tilastot", label: "Tilastot" },
 ] as const;
 
-export default function Navigaatio() {
-  const polku = usePathname();
+export default function BottomNav() {
+  const pathname = usePathname();
 
   // The login screen is the one page without the tab bar.
-  if (polku === "/kirjaudu") return null;
+  if (pathname === "/kirjaudu") return null;
 
   return (
     <nav
@@ -21,25 +22,25 @@ export default function Navigaatio() {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto flex max-w-md">
-        {KOHDAT.map(({ href, nimi }) => {
-          const aktiivinen =
-            href === "/" ? polku === "/" : polku.startsWith(href);
+        {TABS.map(({ href, label }) => {
+          const active =
+            href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
             <li key={href} className="flex-1">
               <Link
                 href={href}
-                aria-current={aktiivinen ? "page" : undefined}
+                aria-current={active ? "page" : undefined}
                 className={`relative flex h-14 items-center justify-center px-2 text-[15px] font-medium ${
-                  aktiivinen ? "text-viitta" : "text-hiljainen"
+                  active ? "text-viitta" : "text-hiljainen"
                 }`}
               >
-                {aktiivinen && (
+                {active && (
                   <span
                     aria-hidden
                     className="absolute inset-x-4 top-0 h-0.5 bg-viitta"
                   />
                 )}
-                {nimi}
+                {label}
               </Link>
             </li>
           );

@@ -1,0 +1,229 @@
+import { z } from "zod";
+
+export const PURPOSES = ["T", "M", "Y"] as const;
+export type Purpose = (typeof PURPOSES)[number];
+
+/** Stored as a single letter, always shown as the full Finnish word. */
+export const PURPOSE_LABELS: Record<Purpose, string> = {
+  T: "Työajo",
+  M: "Työmatka",
+  Y: "Yksityisajo",
+};
+
+/** A single trip longer than this asks for a second tap before it saves. */
+export const SUSPICIOUS_DISTANCE_KM = 2000;
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const CLOCK_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Field key -> Finnish message, rendered inline under the offending field. */
+export type Errors = Record<string, string>;
+
+export type Result<T> = { ok: true; value: T } | { ok: false; errors: Errors };
+
+/** Trim, collapse runs of whitespace, leave the user's capitalisation alone. */
+export function cleanName(name: string): string {
+  return name.trim().replace(/\s+/g, " ");
+}
+
+/** `"Kuopio → Siilinjärvi → Maaninka"` */
+export function buildRouteText(origin: string | null, route: string[]): string {
+  return [origin, ...route]
+    .map((part) => (part ? cleanName(part) : ""))
+    .filter(Boolean)
+    .join(" → ");
+}
+
+// ---------------------------------------------------------------------------
+// Single trip
+// ---------------------------------------------------------------------------
+
+const tripInputSchema = z.object({
+  tripDate: z.string(),
+  departureTime: z.string(),
+  returnTime: z.string(),
+  odometerStart: z.number().int().nullable(),
+  odometerEnd: z.number().int().nullable(),
+  purpose: z.enum(PURPOSES).nullable(),
+  origin: z.string(),
+  route: z.array(z.string()),
+  breakAtHomeOrPractice: z.boolean().nullable(),
+  /** Set by the second tap on the >2000 km sanity guard. */
+  longDistanceConfirmed: z.boolean(),
+});
+
+export type TripInput = z.infer<typeof tripInputSchema>;
+
+/** What the action actually writes, once the input has been cleaned up. */
+export type TripRecord = {
+  tripDate: string;
+  departureTime: string;
+  returnTime: string;
+  odometerStart: number;
+  odometerEnd: number;
+  distanceKm: number;
+  purpose: Purpose;
+  origin: string | null;
+  route: string[];
+  routeText: string;
+  breakAtHomeOrPractice: boolean;
+};
+
+export function validateTrip(input: unknown): Result<TripRecord> {
+  const parsed = tripInputSchema.safeParse(input);
+  if (!parsed.success) {
+    // The real form can never produce these; treat them as one blunt error.
+    return { ok: false, errors: { form: "Tarkista syöte." } };
+  }
+
+  const t = parsed.data;
+  const errors: Errors = {};
+
+  if (!DATE_PATTERN.test(t.tripDate)) {
+    errors.tripDate = "Anna päivämäärä.";
+  }
+  if (!CLOCK_PATTERN.test(t.departureTime)) {
+    errors.departureTime = "Anna lähtöaika.";
+  }
+  if (!CLOCK_PATTERN.test(t.returnTime)) {
+    errors.returnTime = "Anna paluuaika.";
+  }
+
+  if (t.odometerStart === null || t.odometerStart < 0) {
+    errors.odometerStart = "Anna mittarilukema matkan alussa.";
+  }
+  if (t.odometerEnd === null || t.odometerEnd < 0) {
+    errors.odometerEnd = "Anna mittarilukema matkan lopussa.";
+  } else if (t.odometerStart !== null && t.odometerEnd <= t.odometerStart) {
+    errors.odometerEnd = `Loppulukeman on oltava suurempi kuin ${t.odometerStart} km.`;
+  }
+
+  if (t.purpose === null) {
+    errors.purpose = "Valitse matkan tarkoitus.";
+  }
+
+  const route = t.route.map(cleanName).filter(Boolean);
+  if (route.length === 0) {
+    errors.route = "Lisää vähintään yksi kohde.";
+  }
+
+  // Asked only for Työajo; anything else must not carry a stale answer.
+  if (t.purpose === "T" && t.breakAtHomeOrPractice === null) {
+    errors.break = "Vastaa kysymykseen kotona tai vastaanotolla käynnistä.";
+  }
+
+  const distanceKm =
+    t.odometerStart !== null && t.odometerEnd !== null
+      ? t.odometerEnd - t.odometerStart
+      : 0;
+
+  if (
+    !errors.odometerEnd &&
+    distanceKm > SUSPICIOUS_DISTANCE_KM &&
+    !t.longDistanceConfirmed
+  ) {
+    errors.distance = `Tarkista lukema — matka on ${distanceKm} km.`;
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const origin = cleanName(t.origin) || null;
+
+  return {
+    ok: true,
+    value: {
+      tripDate: t.tripDate,
+      departureTime: t.departureTime,
+      returnTime: t.returnTime,
+      odometerStart: t.odometerStart!,
+      odometerEnd: t.odometerEnd!,
+      distanceKm,
+      purpose: t.purpose!,
+      origin,
+      route,
+      routeText: buildRouteText(origin, route),
+      breakAtHomeOrPractice:
+        t.purpose === "T" ? t.breakAtHomeOrPractice === true : false,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Bulk private drives
+// ---------------------------------------------------------------------------
+
+const bulkInputSchema = z.object({
+  rows: z.array(
+    z.object({
+      date: z.string(),
+      odometer: z.number().int().nullable(),
+    }),
+  ),
+});
+
+export type BulkInput = z.infer<typeof bulkInputSchema>;
+
+export type BulkRecord = {
+  tripDate: string;
+  odometerStart: number;
+  odometerEnd: number;
+};
+
+/**
+ * Sorts the days ascending and chains each one's start reading off the previous
+ * day's end, beginning from the current odometer. Error keys stay pinned to the
+ * row index the user actually sees, not the sorted position.
+ */
+export function validateBulk(
+  input: unknown,
+  currentOdometer: number,
+): Result<BulkRecord[]> {
+  const parsed = bulkInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, errors: { form: "Tarkista syöte." } };
+  }
+
+  const { rows } = parsed.data;
+  const errors: Errors = {};
+
+  if (rows.length === 0) {
+    return { ok: false, errors: { form: "Lisää vähintään yksi päivä." } };
+  }
+
+  rows.forEach((row, i) => {
+    if (!DATE_PATTERN.test(row.date)) {
+      errors[`rows.${i}.date`] = "Anna päivämäärä.";
+    }
+    if (row.odometer === null || row.odometer < 0) {
+      errors[`rows.${i}.odometer`] = "Anna mittarilukema.";
+    }
+  });
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const sorted = rows
+    .map((row, i) => ({ ...row, i }))
+    .sort((a, b) => (a.date === b.date ? a.i - b.i : a.date < b.date ? -1 : 1));
+
+  const records: BulkRecord[] = [];
+  let previous = currentOdometer;
+
+  for (const row of sorted) {
+    const reading = row.odometer!;
+    if (reading <= previous) {
+      errors[`rows.${row.i}.odometer`] =
+        `Mittarilukeman on oltava suurempi kuin edellinen (${previous} km).`;
+      break;
+    }
+    records.push({
+      tripDate: row.date,
+      odometerStart: previous,
+      odometerEnd: reading,
+    });
+    previous = reading;
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  return { ok: true, value: records };
+}

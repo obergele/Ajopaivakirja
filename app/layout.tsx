@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import Navigaatio from "@/components/Navigaatio";
+import BottomNav from "@/components/BottomNav";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -44,7 +44,7 @@ export default function RootLayout({
     <html lang="fi" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body className="min-h-dvh antialiased">
         {children}
-        <Navigaatio />
+        <BottomNav />
       </body>
     </html>
   );

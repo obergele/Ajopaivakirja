@@ -1,4 +1,4 @@
-export default function YksityisajotSivu() {
+export default function PrivateDrivesPage() {
   return (
     <main className="sivu">
       <h1 className="text-2xl font-semibold tracking-tight">
