@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. The subject is a car's instrument panel and a paper logbook:
+ * pale asphalt ground, ink-dark text, road-sign blue for the one action that
+ * matters on a screen, amber reserved for the thing you are meant to notice.
+ */
+@theme {
+  --color-sumu: #eaede8;
+  --color-paperi: #f7f8f5;
+  --color-muste: #191d1b;
+  --color-viitta: #0f4c81;
+  --color-varoitus: #b45309;
+  --color-hiljainen: #6b726e;
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+}
+
+/* Token aliases under their short names, for hand-written CSS below. */
+:root {
+  --sumu: var(--color-sumu);
+  --paperi: var(--color-paperi);
+  --muste: var(--color-muste);
+  --viitta: var(--color-viitta);
+  --varoitus: var(--color-varoitus);
+  --hiljainen: var(--color-hiljainen);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--sumu);
+  color: var(--muste);
+  font-family: var(--font-sans);
+}
+
+/* iOS zooms the viewport when a focused input is under 16px. Never allow it. */
+input,
+select,
+textarea,
+button {
+  font-size: 1rem;
+}
+
+/* Numbers are the content of this app, so they get the distinctive face. */
+.luku {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Read in a parked car, often in the dark: focus must always be visible. */
+:focus-visible {
+  outline: 2px solid var(--viitta);
+  outline-offset: 2px;
+}
+
+/* Shared page frame: phone-width column clearing the fixed tab bar. */
+.sivu {
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 1.5rem 1.25rem calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
