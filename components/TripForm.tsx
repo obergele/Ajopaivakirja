@@ -1,15 +1,24 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Field, { INPUT_CLASS } from "@/components/Field";
 import OdometerDisplay from "@/components/OdometerDisplay";
 import PurposeSelector from "@/components/PurposeSelector";
 import RouteSelector from "@/components/RouteSelector";
 import { logTrip } from "@/lib/actions";
-import { formatDuration, formatNumber, tripInterval } from "@/lib/time";
+import {
+  clockInHelsinki,
+  formatDuration,
+  formatNumber,
+  tripInterval,
+} from "@/lib/time";
 import type { Errors, Purpose } from "@/lib/validation";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Työmatka is the same commute nearly every time, so it starts filled in. */
+const COMMUTE_ORIGIN = "Koti";
+const COMMUTE_DESTINATION = "Työpaikka";
 
 /** Odometer fields accept digits only; anything else is a typo, not an intent. */
 function toNumber(raw: string): number | null {
@@ -35,16 +44,40 @@ export default function TripForm({
   const [tripDate, setTripDate] = useState(today);
   const [departureTime, setDepartureTime] = useState("");
   const [returnTime, setReturnTime] = useState(now);
+  const [returnTimeEdited, setReturnTimeEdited] = useState(false);
   const [odometerStartRaw, setOdometerStartRaw] = useState(String(odometer));
   const [startUnlocked, setStartUnlocked] = useState(false);
   const [odometerEndRaw, setOdometerEndRaw] = useState("");
   const [purpose, setPurpose] = useState<Purpose | null>(null);
   const [origin, setOrigin] = useState(suggestedOrigin);
   const [route, setRoute] = useState<string[]>([""]);
+  const [routeEdited, setRouteEdited] = useState(false);
   const [breakAnswer, setBreakAnswer] = useState<boolean | null>(null);
   const [longDistanceConfirmed, setLongDistanceConfirmed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [pending, startTransition] = useTransition();
+
+  /**
+   * The prefilled return time is the clock at page load, which goes stale in a
+   * form left open on a phone through a whole trip. Re-read it whenever the app
+   * comes back to the foreground — but never over a time the user typed.
+   */
+  useEffect(() => {
+    if (returnTimeEdited) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        setReturnTime(clockInHelsinki());
+      }
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [returnTimeEdited]);
 
   const odometerStart = toNumber(odometerStartRaw);
   const odometerEnd = toNumber(odometerEndRaw);
@@ -70,10 +103,23 @@ export default function TripForm({
   }
 
   function changePurpose(next: Purpose) {
+    const previous = purpose;
     setPurpose(next);
+
     // The break question belongs to Työajo alone; drop the answer otherwise so
     // a stale value can never be saved.
     if (next !== "T") setBreakAnswer(null);
+
+    // Fill in the commute on Työmatka, and put the suggestion back on the way
+    // out — but never over anything the user has typed themselves.
+    if (routeEdited) return;
+    if (next === "M" && previous !== "M") {
+      setOrigin(COMMUTE_ORIGIN);
+      setRoute([COMMUTE_DESTINATION]);
+    } else if (previous === "M" && next !== "M") {
+      setOrigin(suggestedOrigin);
+      setRoute([""]);
+    }
   }
 
   function handleSubmit(event: React.FormEvent) {
@@ -145,7 +191,10 @@ export default function TripForm({
             id="return-time"
             type="time"
             value={returnTime}
-            onChange={(e) => setReturnTime(e.target.value)}
+            onChange={(e) => {
+              setReturnTime(e.target.value);
+              setReturnTimeEdited(true);
+            }}
             className={INPUT_CLASS}
           />
         </Field>
@@ -189,9 +238,15 @@ export default function TripForm({
 
       <RouteSelector
         origin={origin}
-        onOriginChange={setOrigin}
+        onOriginChange={(value) => {
+          setOrigin(value);
+          setRouteEdited(true);
+        }}
         route={route}
-        onRouteChange={setRoute}
+        onRouteChange={(value) => {
+          setRoute(value);
+          setRouteEdited(true);
+        }}
         places={places}
         error={errors.route}
       />

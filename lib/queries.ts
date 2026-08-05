@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/lib/supabase";
+import type { Purpose } from "@/lib/validation";
 
 /**
  * Current odometer = the highest end reading on record, or the seed value from
@@ -47,4 +48,92 @@ export async function suggestedOrigin(): Promise<string> {
 
   const route = (data?.route ?? []) as string[];
   return route.length > 0 ? route[route.length - 1] : "";
+}
+
+export type PurposeStats = {
+  purpose: Purpose;
+  totalKm: number;
+  tripCount: number;
+};
+
+export async function yearStats(year: number): Promise<PurposeStats[]> {
+  const { data, error } = await db().rpc("year_stats", { p_year: year });
+  if (error) throw new Error(`year_stats epäonnistui: ${error.message}`);
+
+  return (data ?? []).map(
+    (row: { purpose: Purpose; total_km: number; trip_count: number }) => ({
+      purpose: row.purpose,
+      totalKm: Number(row.total_km),
+      tripCount: Number(row.trip_count),
+    }),
+  );
+}
+
+/** T trips over 6 h with no break at home or at the practice. */
+export async function longTripsWithoutBreak(year: number): Promise<number> {
+  const { data, error } = await db().rpc("long_trips_without_break", {
+    p_year: year,
+  });
+  if (error) {
+    throw new Error(`long_trips_without_break epäonnistui: ${error.message}`);
+  }
+  return Number(data);
+}
+
+export type TripSummary = {
+  id: string;
+  tripDate: string;
+  purpose: Purpose;
+  distanceKm: number;
+  routeText: string | null;
+};
+
+export async function recentTrips(limit = 10): Promise<TripSummary[]> {
+  const { data, error } = await db()
+    .from("trips")
+    .select("id,trip_date,purpose,distance_km,route_text")
+    .order("trip_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(`ajohaku epäonnistui: ${error.message}`);
+
+  return (data ?? []).map((row) => ({
+    id: row.id as string,
+    tripDate: row.trip_date as string,
+    purpose: row.purpose as Purpose,
+    distanceKm: Number(row.distance_km),
+    routeText: (row.route_text as string | null) ?? null,
+  }));
+}
+
+/**
+ * Years the selector offers, newest first. Derived from the first and last trip
+ * rather than a distinct scan; a year with no driving at all would show up
+ * empty, which is honest enough and costs two tiny queries instead of a table.
+ */
+export async function yearsWithData(): Promise<number[]> {
+  const [earliest, latest] = await Promise.all([
+    db()
+      .from("trips")
+      .select("trip_date")
+      .order("trip_date", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    db()
+      .from("trips")
+      .select("trip_date")
+      .order("trip_date", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (!earliest.data || !latest.data) return [];
+
+  const from = Number((earliest.data.trip_date as string).slice(0, 4));
+  const to = Number((latest.data.trip_date as string).slice(0, 4));
+
+  const years: number[] = [];
+  for (let year = to; year >= from; year--) years.push(year);
+  return years;
 }

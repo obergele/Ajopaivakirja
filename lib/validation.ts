@@ -34,6 +34,20 @@ export function buildRouteText(origin: string | null, route: string[]): string {
     .join(" → ");
 }
 
+/**
+ * Turns a trip around: the last destination becomes the start point and the
+ * rest run backwards. One tap between Koti → Työpaikka and Työpaikka → Koti
+ * for a commute, and the genuine return leg for anything longer.
+ */
+export function reverseRoute(
+  origin: string,
+  route: string[],
+): { origin: string; route: string[] } {
+  const last = route[route.length - 1] ?? "";
+  const middle = route.slice(0, -1).reverse();
+  return { origin: last, route: [...middle, origin] };
+}
+
 // ---------------------------------------------------------------------------
 // Single trip
 // ---------------------------------------------------------------------------

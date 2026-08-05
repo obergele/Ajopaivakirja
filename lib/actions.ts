@@ -8,7 +8,8 @@ import { requirePasswordHash } from "@/lib/env";
 import { clearSession, createSession, requireSession } from "@/lib/session";
 import { db } from "@/lib/supabase";
 import { tripInterval } from "@/lib/time";
-import { validateTrip, type Errors } from "@/lib/validation";
+import { validateBulk, validateTrip, type Errors } from "@/lib/validation";
+import { currentOdometer } from "@/lib/queries";
 
 const MAX_FAILURES = 5;
 const WINDOW_MINUTES = 15;
@@ -117,4 +118,47 @@ export async function logTrip(input: unknown): Promise<SaveResult> {
   redirect(
     `/?tallennettu=${trip.distanceKm}&mittari=${trip.odometerEnd}`,
   );
+}
+
+export async function logPrivateDrives(input: unknown): Promise<SaveResult> {
+  await requireSession();
+
+  // Chained server-side off the authoritative reading, never off whatever the
+  // client believed the odometer was when the page was rendered.
+  const odometer = await currentOdometer();
+  const validated = validateBulk(input, odometer);
+  if (!validated.ok) return { ok: false, errors: validated.errors };
+
+  const rows = validated.value;
+
+  // One call, so a partial batch can never land.
+  const { error } = await db().from("trips").insert(
+    rows.map((row) => ({
+      trip_date: row.tripDate,
+      odometer_start: row.odometerStart,
+      odometer_end: row.odometerEnd,
+      started_at: null,
+      ended_at: null,
+      purpose: "Y",
+      route: [],
+      origin: null,
+      route_text: null,
+      break_at_home_or_practice: false,
+      entry_mode: "bulk",
+    })),
+  );
+
+  if (error) {
+    return { ok: false, errors: { form: `Tallennus epäonnistui: ${error.message}` } };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/yksityisajot");
+  revalidatePath("/tilastot");
+
+  const totalKm = rows.reduce(
+    (sum, row) => sum + (row.odometerEnd - row.odometerStart),
+    0,
+  );
+  redirect(`/yksityisajot?paivia=${rows.length}&km=${totalKm}`);
 }

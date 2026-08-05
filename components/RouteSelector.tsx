@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { INPUT_CLASS } from "@/components/Field";
+import { reverseRoute } from "@/lib/validation";
 
 type Focus = { kind: "origin" } | { kind: "route"; index: number } | null;
 
@@ -25,6 +26,15 @@ export default function RouteSelector({
   error,
 }: Props) {
   const [focus, setFocus] = useState<Focus>(null);
+
+  const canReverse =
+    origin.trim() !== "" || route.some((name) => name.trim() !== "");
+
+  function handleReverse() {
+    const reversed = reverseRoute(origin, route);
+    onOriginChange(reversed.origin);
+    onRouteChange(reversed.route);
+  }
 
   /** Top places when the field is empty, matches once there is something to go on. */
   function suggestionsFor(value: string): string[] {
@@ -88,6 +98,19 @@ export default function RouteSelector({
           <Chips value={origin} onPick={onOriginChange} />
         )}
       </div>
+
+      {canReverse && (
+        <button
+          type="button"
+          onClick={handleReverse}
+          className="-my-1 flex h-11 items-center gap-2 text-[15px] font-medium text-viitta"
+        >
+          <span aria-hidden className="text-lg leading-none">
+            ⇅
+          </span>
+          Käännä suunta
+        </button>
+      )}
 
       <div>
         <span className="block text-sm font-medium">Kohteet</span>

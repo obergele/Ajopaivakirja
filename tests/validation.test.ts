@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildRouteText,
   cleanName,
+  reverseRoute,
   validateBulk,
   validateTrip,
   type TripInput,
@@ -41,6 +42,52 @@ describe("buildRouteText", () => {
   it("drops an empty origin", () => {
     expect(buildRouteText(null, ["Maaninka"])).toBe("Maaninka");
     expect(buildRouteText("  ", ["Maaninka"])).toBe("Maaninka");
+  });
+});
+
+describe("reverseRoute", () => {
+  it("swaps the two ends of a commute", () => {
+    expect(reverseRoute("Koti", ["Työpaikka"])).toEqual({
+      origin: "Työpaikka",
+      route: ["Koti"],
+    });
+  });
+
+  it("round-trips back to where it started", () => {
+    const there = reverseRoute("Koti", ["Työpaikka"]);
+    expect(reverseRoute(there.origin, there.route)).toEqual({
+      origin: "Koti",
+      route: ["Työpaikka"],
+    });
+  });
+
+  it("reverses a multi-stop route into the real return leg", () => {
+    expect(reverseRoute("Kuopio", ["Siilinjärvi", "Maaninka"])).toEqual({
+      origin: "Maaninka",
+      route: ["Siilinjärvi", "Kuopio"],
+    });
+  });
+
+  it("round-trips a multi-stop route too", () => {
+    const there = reverseRoute("Kuopio", ["Siilinjärvi", "Maaninka"]);
+    expect(reverseRoute(there.origin, there.route)).toEqual({
+      origin: "Kuopio",
+      route: ["Siilinjärvi", "Maaninka"],
+    });
+  });
+
+  it("survives an empty route without losing the origin", () => {
+    expect(reverseRoute("Koti", [])).toEqual({
+      origin: "",
+      route: ["Koti"],
+    });
+  });
+
+  it("produces a route text that reads as the reverse", () => {
+    const there = reverseRoute("Kuopio", ["Siilinjärvi", "Maaninka"]);
+    expect(buildRouteText(there.origin, there.route)).toBe(
+      "Maaninka → Siilinjärvi → Kuopio",
+    );
   });
 });
 
