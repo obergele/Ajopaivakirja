@@ -12,13 +12,16 @@ import {
   formatNumber,
   tripInterval,
 } from "@/lib/time";
-import type { Errors, Purpose } from "@/lib/validation";
+import {
+  COMMUTE_DESTINATION,
+  COMMUTE_ORIGIN,
+  isCommuteRoute,
+  isRouteUntouched,
+  type Errors,
+  type Purpose,
+} from "@/lib/validation";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-/** Työmatka is the same commute nearly every time, so it starts filled in. */
-const COMMUTE_ORIGIN = "Koti";
-const COMMUTE_DESTINATION = "Työpaikka";
 
 /** Odometer fields accept digits only; anything else is a typo, not an intent. */
 function toNumber(raw: string): number | null {
@@ -51,7 +54,6 @@ export default function TripForm({
   const [purpose, setPurpose] = useState<Purpose | null>(null);
   const [origin, setOrigin] = useState(suggestedOrigin);
   const [route, setRoute] = useState<string[]>([""]);
-  const [routeEdited, setRouteEdited] = useState(false);
   const [breakAnswer, setBreakAnswer] = useState<boolean | null>(null);
   const [longDistanceConfirmed, setLongDistanceConfirmed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -110,15 +112,22 @@ export default function TripForm({
     // a stale value can never be saved.
     if (next !== "T") setBreakAnswer(null);
 
-    // Fill in the commute on Työmatka, and put the suggestion back on the way
-    // out — but never over anything the user has typed themselves.
-    if (routeEdited) return;
+    // The commute belongs to Työmatka: fill it in on the way in, take it back
+    // out on the way out. Both sides are decided from what the fields actually
+    // hold, so anything typed by hand survives a change of mind about purpose.
     if (next === "M" && previous !== "M") {
-      setOrigin(COMMUTE_ORIGIN);
-      setRoute([COMMUTE_DESTINATION]);
+      if (
+        isRouteUntouched(origin, route, suggestedOrigin) ||
+        isCommuteRoute(origin, route)
+      ) {
+        setOrigin(COMMUTE_ORIGIN);
+        setRoute([COMMUTE_DESTINATION]);
+      }
     } else if (previous === "M" && next !== "M") {
-      setOrigin(suggestedOrigin);
-      setRoute([""]);
+      if (isCommuteRoute(origin, route)) {
+        setOrigin("");
+        setRoute([""]);
+      }
     }
   }
 
@@ -238,15 +247,9 @@ export default function TripForm({
 
       <RouteSelector
         origin={origin}
-        onOriginChange={(value) => {
-          setOrigin(value);
-          setRouteEdited(true);
-        }}
+        onOriginChange={setOrigin}
         route={route}
-        onRouteChange={(value) => {
-          setRoute(value);
-          setRouteEdited(true);
-        }}
+        onRouteChange={setRoute}
         places={places}
         error={errors.route}
       />

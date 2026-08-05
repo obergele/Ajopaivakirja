@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildRouteText,
   cleanName,
+  isCommuteRoute,
+  isRouteUntouched,
   reverseRoute,
   validateBulk,
   validateTrip,
@@ -42,6 +44,48 @@ describe("buildRouteText", () => {
   it("drops an empty origin", () => {
     expect(buildRouteText(null, ["Maaninka"])).toBe("Maaninka");
     expect(buildRouteText("  ", ["Maaninka"])).toBe("Maaninka");
+  });
+});
+
+describe("the Työmatka commute, coming and going", () => {
+  it("recognises the commute in both directions", () => {
+    expect(isCommuteRoute("Koti", ["Työpaikka"])).toBe(true);
+    expect(isCommuteRoute("Työpaikka", ["Koti"])).toBe(true);
+  });
+
+  it("does not recognise anything else as the commute", () => {
+    expect(isCommuteRoute("Kuopio", ["Työpaikka"])).toBe(false);
+    expect(isCommuteRoute("Koti", ["Työpaikka", "Kuopio"])).toBe(false);
+    expect(isCommuteRoute("", [""])).toBe(false);
+  });
+
+  it("still recognises it after a reverse", () => {
+    const back = reverseRoute("Koti", ["Työpaikka"]);
+    expect(isCommuteRoute(back.origin, back.route)).toBe(true);
+  });
+
+  it("treats a blank route as untouched", () => {
+    expect(isRouteUntouched("", [""], "")).toBe(true);
+    expect(isRouteUntouched("", ["", ""], "")).toBe(true);
+  });
+
+  it("treats the page-load origin suggestion as untouched", () => {
+    expect(isRouteUntouched("Maaninka", [""], "Maaninka")).toBe(true);
+  });
+
+  it("treats a typed destination as touched", () => {
+    expect(isRouteUntouched("Maaninka", ["Iisalmi"], "Maaninka")).toBe(false);
+  });
+
+  it("treats a hand-changed origin as touched", () => {
+    expect(isRouteUntouched("Iisalmi", [""], "Maaninka")).toBe(false);
+  });
+
+  // Switching away from Työmatka clears the commute but must not eat a route
+  // the user typed while Työmatka happened to be selected.
+  it("distinguishes the commute from a real route typed under M", () => {
+    expect(isCommuteRoute("Koti", ["Työpaikka"])).toBe(true);
+    expect(isCommuteRoute("Koti", ["Kuopio"])).toBe(false);
   });
 });
 

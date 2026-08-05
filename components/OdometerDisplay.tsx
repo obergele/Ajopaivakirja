@@ -82,22 +82,13 @@ export default function OdometerDisplay({
     <div>
       <div className="flex overflow-hidden rounded-xl bg-muste text-paperi shadow-[inset_0_2px_8px_rgba(0,0,0,0.5)]">
         {/* Start reading: prefilled from the previous trip, locked behind a
-            deliberate tap so it cannot be changed by a stray touch. */}
+            deliberate tap so it cannot be changed by a stray touch.
+            Its label and digits mirror the end side exactly, so the two
+            readings line up; Muokkaa hangs below rather than beside. */}
         <div className="flex-1 px-4 py-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs uppercase tracking-wider text-paperi/55">
-              Alussa
-            </span>
-            {!startUnlocked && (
-              <button
-                type="button"
-                onClick={onUnlockStart}
-                className="-mr-1 px-1 py-2 text-xs font-medium text-paperi/70 underline underline-offset-2"
-              >
-                Muokkaa
-              </button>
-            )}
-          </div>
+          <span className="block text-xs uppercase tracking-wider text-paperi/55">
+            Alussa
+          </span>
 
           {startUnlocked ? (
             <input
@@ -110,9 +101,18 @@ export default function OdometerDisplay({
               className={`${DIGITS} mt-2 w-full bg-transparent text-paperi outline-none`}
             />
           ) : (
-            <p className={`${DIGITS} mt-2`}>
-              {odometerStart === null ? "—" : formatNumber(odometerStart)}
-            </p>
+            <>
+              <p className={`${DIGITS} mt-2`}>
+                {odometerStart === null ? "—" : formatNumber(odometerStart)}
+              </p>
+              <button
+                type="button"
+                onClick={onUnlockStart}
+                className="mt-2 -mb-1 py-1 text-[11px] font-medium text-paperi/60 underline underline-offset-2"
+              >
+                Muokkaa
+              </button>
+            </>
           )}
         </div>
 

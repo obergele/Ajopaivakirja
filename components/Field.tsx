@@ -24,10 +24,12 @@ export default function Field({
       <label htmlFor={htmlFor} className="block text-sm font-medium">
         {label}
       </label>
-      {hint && <p className="mt-0.5 text-sm text-hiljainen">{hint}</p>}
+      {/* The hint sits below the input, not under the label: two fields side by
+          side must line up whether or not one of them has a hint. */}
       <div className="mt-2">{children}</div>
+      {hint && <p className="mt-1 text-sm text-hiljainen">{hint}</p>}
       {error && (
-        <p role="alert" className="mt-2 text-sm text-varoitus">
+        <p role="alert" className="mt-1 text-sm text-varoitus">
           {error}
         </p>
       )}

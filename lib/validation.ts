@@ -34,6 +34,35 @@ export function buildRouteText(origin: string | null, route: string[]): string {
     .join(" → ");
 }
 
+/** Työmatka is the same commute nearly every time, so it starts filled in. */
+export const COMMUTE_ORIGIN = "Koti";
+export const COMMUTE_DESTINATION = "Työpaikka";
+
+/** The commute exactly as Työmatka fills it, in either direction. */
+export function isCommuteRoute(origin: string, route: string[]): boolean {
+  if (route.length !== 1) return false;
+  const from = cleanName(origin);
+  const to = cleanName(route[0]);
+  return (
+    (from === COMMUTE_ORIGIN && to === COMMUTE_DESTINATION) ||
+    (from === COMMUTE_DESTINATION && to === COMMUTE_ORIGIN)
+  );
+}
+
+/**
+ * Nothing typed by hand yet — still blank, or still holding only the start
+ * point suggested when the page loaded.
+ */
+export function isRouteUntouched(
+  origin: string,
+  route: string[],
+  suggestedOrigin: string,
+): boolean {
+  const from = cleanName(origin);
+  const originIsDefault = from === "" || from === cleanName(suggestedOrigin);
+  return originIsDefault && route.every((name) => cleanName(name) === "");
+}
+
 /**
  * Turns a trip around: the last destination becomes the start point and the
  * rest run backwards. One tap between Koti → Työpaikka and Työpaikka → Koti
