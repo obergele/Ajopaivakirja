@@ -45,11 +45,13 @@ button {
   font-size: 1rem;
 }
 
-/* Numbers are the content of this app, so they get the distinctive face. */
+/* Numbers are the content of this app, so they get the distinctive face.
+   `nowrap` keeps a space-grouped reading like "100 084" on one line. */
 .luku {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+  white-space: nowrap;
 }
 
 /* Read in a parked car, often in the dark: focus must always be visible. */
