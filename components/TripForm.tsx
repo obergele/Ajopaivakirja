@@ -13,10 +13,7 @@ import {
   tripInterval,
 } from "@/lib/time";
 import {
-  COMMUTE_DESTINATION,
-  COMMUTE_ORIGIN,
-  isCommuteRoute,
-  isRouteUntouched,
+  routeForPurposeChange,
   type Errors,
   type Purpose,
 } from "@/lib/validation";
@@ -112,22 +109,16 @@ export default function TripForm({
     // a stale value can never be saved.
     if (next !== "T") setBreakAnswer(null);
 
-    // The commute belongs to Työmatka: fill it in on the way in, take it back
-    // out on the way out. Both sides are decided from what the fields actually
-    // hold, so anything typed by hand survives a change of mind about purpose.
-    if (next === "M" && previous !== "M") {
-      if (
-        isRouteUntouched(origin, route, suggestedOrigin) ||
-        isCommuteRoute(origin, route)
-      ) {
-        setOrigin(COMMUTE_ORIGIN);
-        setRoute([COMMUTE_DESTINATION]);
-      }
-    } else if (previous === "M" && next !== "M") {
-      if (isCommuteRoute(origin, route)) {
-        setOrigin("");
-        setRoute([""]);
-      }
+    const nextRoute = routeForPurposeChange(
+      previous,
+      next,
+      origin,
+      route,
+      suggestedOrigin,
+    );
+    if (nextRoute) {
+      setOrigin(nextRoute.origin);
+      setRoute(nextRoute.route);
     }
   }
 

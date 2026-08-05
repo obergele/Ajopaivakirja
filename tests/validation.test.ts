@@ -5,6 +5,7 @@ import {
   isCommuteRoute,
   isRouteUntouched,
   reverseRoute,
+  routeForPurposeChange,
   validateBulk,
   validateTrip,
   type TripInput,
@@ -86,6 +87,72 @@ describe("the Työmatka commute, coming and going", () => {
   it("distinguishes the commute from a real route typed under M", () => {
     expect(isCommuteRoute("Koti", ["Työpaikka"])).toBe(true);
     expect(isCommuteRoute("Koti", ["Kuopio"])).toBe(false);
+  });
+});
+
+describe("routeForPurposeChange", () => {
+  const SUGGESTED = "Maaninka";
+  const COMMUTE = { origin: "Koti", route: ["Työpaikka"] };
+
+  it("fills in the commute when Työmatka is chosen on a blank route", () => {
+    expect(routeForPurposeChange(null, "M", "", [""], "")).toEqual(COMMUTE);
+  });
+
+  it("fills it in over the page-load start-point suggestion", () => {
+    expect(
+      routeForPurposeChange("T", "M", SUGGESTED, [""], SUGGESTED),
+    ).toEqual(COMMUTE);
+  });
+
+  it("leaves a hand-typed route alone when Työmatka is chosen", () => {
+    expect(
+      routeForPurposeChange("T", "M", "Kuopio", ["Iisalmi"], SUGGESTED),
+    ).toBeNull();
+  });
+
+  it("restores the suggestion when leaving Työmatka", () => {
+    for (const next of ["T", "Y"] as const) {
+      expect(
+        routeForPurposeChange("M", next, "Koti", ["Työpaikka"], SUGGESTED),
+      ).toEqual({ origin: SUGGESTED, route: [""] });
+    }
+  });
+
+  it("restores it from a reversed commute too", () => {
+    expect(
+      routeForPurposeChange("M", "T", "Työpaikka", ["Koti"], SUGGESTED),
+    ).toEqual({ origin: SUGGESTED, route: [""] });
+  });
+
+  it("keeps a route typed while Työmatka was selected", () => {
+    expect(
+      routeForPurposeChange("M", "T", "Kuopio", ["Iisalmi"], SUGGESTED),
+    ).toBeNull();
+  });
+
+  it("does nothing when the commute is not involved", () => {
+    expect(
+      routeForPurposeChange("T", "Y", SUGGESTED, [""], SUGGESTED),
+    ).toBeNull();
+  });
+
+  it("does nothing when re-selecting Työmatka", () => {
+    expect(
+      routeForPurposeChange("M", "M", "Koti", ["Työpaikka"], SUGGESTED),
+    ).toBeNull();
+  });
+
+  it("survives a there-and-back-again round trip", () => {
+    const there = routeForPurposeChange("T", "M", SUGGESTED, [""], SUGGESTED)!;
+    expect(there).toEqual(COMMUTE);
+    const back = routeForPurposeChange(
+      "M",
+      "T",
+      there.origin,
+      there.route,
+      SUGGESTED,
+    )!;
+    expect(back).toEqual({ origin: SUGGESTED, route: [""] });
   });
 });
 

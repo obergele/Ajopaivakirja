@@ -64,6 +64,38 @@ export function isRouteUntouched(
 }
 
 /**
+ * What the route fields should become when the purpose changes, or null to
+ * leave them alone.
+ *
+ * The commute belongs to Työmatka: it appears on the way in and is taken back
+ * out on the way out, returning the start point to the one suggested at page
+ * load. Both directions are decided from what the fields actually hold, so a
+ * route typed by hand always survives a change of mind about the purpose.
+ */
+export function routeForPurposeChange(
+  previous: Purpose | null,
+  next: Purpose,
+  origin: string,
+  route: string[],
+  suggestedOrigin: string,
+): { origin: string; route: string[] } | null {
+  if (next === "M" && previous !== "M") {
+    const replaceable =
+      isRouteUntouched(origin, route, suggestedOrigin) ||
+      isCommuteRoute(origin, route);
+    return replaceable
+      ? { origin: COMMUTE_ORIGIN, route: [COMMUTE_DESTINATION] }
+      : null;
+  }
+
+  if (previous === "M" && next !== "M" && isCommuteRoute(origin, route)) {
+    return { origin: suggestedOrigin, route: [""] };
+  }
+
+  return null;
+}
+
+/**
  * Turns a trip around: the last destination becomes the start point and the
  * rest run backwards. One tap between Koti → Työpaikka and Työpaikka → Koti
  * for a commute, and the genuine return leg for anything longer.
