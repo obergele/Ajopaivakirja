@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import DateField from "@/components/DateField";
 import Field, { INPUT_CLASS } from "@/components/Field";
 import OdometerDisplay from "@/components/OdometerDisplay";
 import PurposeSelector from "@/components/PurposeSelector";
@@ -157,13 +158,7 @@ export default function TripForm({
       )}
 
       <Field label="Päivämäärä" htmlFor="trip-date" error={errors.tripDate}>
-        <input
-          id="trip-date"
-          type="date"
-          value={tripDate}
-          onChange={(e) => setTripDate(e.target.value)}
-          className={INPUT_CLASS}
-        />
+        <DateField id="trip-date" value={tripDate} onChange={setTripDate} />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">

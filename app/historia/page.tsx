@@ -1,6 +1,7 @@
 import Link from "next/link";
 import HistoryBrowser from "@/components/HistoryBrowser";
 import { allTrips, yearsWithData } from "@/lib/queries";
+import { todayInHelsinki } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,11 @@ export default async function HistoryPage() {
           </Link>
         </p>
       ) : (
-        <HistoryBrowser trips={trips} years={years} />
+        <HistoryBrowser
+          trips={trips}
+          years={years}
+          today={todayInHelsinki()}
+        />
       )}
     </main>
   );
