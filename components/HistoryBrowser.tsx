@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Field, { INPUT_CLASS } from "@/components/Field";
+import DateField from "@/components/DateField";
+import Field from "@/components/Field";
 import {
   filterTrips,
   formatTripCount,
@@ -12,7 +13,12 @@ import {
   type PeriodFilter,
 } from "@/lib/history";
 import type { TripSummary } from "@/lib/queries";
-import { formatDayMonth, formatDayRange, formatNumber } from "@/lib/time";
+import {
+  formatDate,
+  formatDayMonth,
+  formatDayRange,
+  formatNumber,
+} from "@/lib/time";
 import { PURPOSE_LABELS, PURPOSES, type Purpose } from "@/lib/validation";
 
 /** The date choice in the panel. A custom range keeps its dates while unpicked. */
@@ -22,6 +28,8 @@ type Props = {
   /** Newest first. */
   trips: TripSummary[];
   years: number[];
+  /** `YYYY-MM-DD` in Helsinki; an open-ended range runs up to it. */
+  today: string;
 };
 
 function toggled(set: Set<string>, key: string): Set<string> {
@@ -31,7 +39,7 @@ function toggled(set: Set<string>, key: string): Set<string> {
   return next;
 }
 
-export default function HistoryBrowser({ trips, years }: Props) {
+export default function HistoryBrowser({ trips, years, today }: Props) {
   const [query, setQuery] = useState("");
   const [purpose, setPurpose] = useState<Purpose | null>(null);
   const [periodChoice, setPeriodChoice] = useState<PeriodChoice>("all");
@@ -145,7 +153,7 @@ export default function HistoryBrowser({ trips, years }: Props) {
               inputMode="search"
               enterKeyHint="search"
               autoComplete="off"
-              placeholder="Paikka, päivämäärä tai km"
+              placeholder="Hae ajoja"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-12 w-full rounded-lg border border-muste/15 bg-paperi pl-11 pr-11 text-base"
@@ -221,25 +229,30 @@ export default function HistoryBrowser({ trips, years }: Props) {
               <p id="history-purpose" className="text-sm font-medium">
                 Tarkoitus
               </p>
+              {/* No choice means every purpose, so there is no Kaikki button:
+                  tapping the chosen one again clears it. 14px rather than the
+                  form's 15px keeps "Yksityisajo" inside a third of a 360px
+                  phone even with larger system text. */}
               <div
-                role="radiogroup"
+                role="group"
                 aria-labelledby="history-purpose"
-                className="mt-2 grid grid-cols-4 gap-0.5 rounded-lg bg-sumu p-0.5"
+                className="mt-2 flex gap-2"
               >
-                {[null, ...PURPOSES].map((option) => {
+                {PURPOSES.map((option) => {
                   const selected = purpose === option;
                   return (
                     <button
-                      key={option ?? "all"}
+                      key={option}
                       type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setPurpose(option)}
-                      className={`h-10 rounded-md px-0.5 text-sm ${
-                        selected ? "bg-viitta text-paperi" : "text-muste"
+                      aria-pressed={selected}
+                      onClick={() => setPurpose(selected ? null : option)}
+                      className={`h-12 min-w-0 flex-1 rounded-lg border text-sm font-medium ${
+                        selected
+                          ? "border-viitta bg-viitta text-paperi"
+                          : "border-muste/15 bg-paperi text-muste"
                       }`}
                     >
-                      {option ? PURPOSE_LABELS[option] : "Kaikki"}
+                      {PURPOSE_LABELS[option]}
                     </button>
                   );
                 })}
@@ -281,23 +294,20 @@ export default function HistoryBrowser({ trips, years }: Props) {
               {periodChoice === "range" && (
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <Field label="Alkaen" htmlFor="history-from">
-                    <input
+                    <DateField
                       id="history-from"
-                      type="date"
                       value={from}
                       max={to || undefined}
-                      onChange={(e) => setFrom(e.target.value)}
-                      className={INPUT_CLASS}
+                      onChange={setFrom}
                     />
                   </Field>
                   <Field label="Asti" htmlFor="history-to">
-                    <input
+                    <DateField
                       id="history-to"
-                      type="date"
                       value={to}
                       min={from || undefined}
-                      onChange={(e) => setTo(e.target.value)}
-                      className={INPUT_CLASS}
+                      onChange={setTo}
+                      placeholder={formatDate(today)}
                     />
                   </Field>
                 </div>

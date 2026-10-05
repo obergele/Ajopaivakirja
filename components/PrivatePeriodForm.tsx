@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import DateField from "@/components/DateField";
 import Field, { INPUT_CLASS } from "@/components/Field";
 import { logPrivateDrives } from "@/lib/actions";
 import { formatNumber } from "@/lib/time";
@@ -63,23 +64,15 @@ export default function PrivatePeriodForm({
           htmlFor="period-start"
           error={errors.startDate}
         >
-          <input
+          <DateField
             id="period-start"
-            type="date"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className={INPUT_CLASS}
+            onChange={setStartDate}
           />
         </Field>
 
         <Field label="Jakso päättyi" htmlFor="period-end" error={errors.endDate}>
-          <input
-            id="period-end"
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className={INPUT_CLASS}
-          />
+          <DateField id="period-end" value={endDate} onChange={setEndDate} />
         </Field>
       </div>
 

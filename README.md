@@ -55,12 +55,16 @@ ajoa. Jos kirjauksia on useammalta vuodelta, ylhäällä näkyy vuosivalitsin.
 auki, muut avautuvat napautuksella, ja kuukauden otsikossa näkyy sen kilometrit.
 Hakukenttä löytää paikan, päivämäärän (`12.3.2026`, `3.2026`), tarkoituksen tai
 kilometrimäärän; useampi sana rajaa haun ajoihin, joissa ne kaikki esiintyvät.
-Suodatinpainikkeesta voi rajata tarkoituksen ja aikavälin. Haun aikana kaikki
-kuukaudet, joissa on osumia, ovat auki.
+Suodatinpainikkeesta voi rajata tarkoituksen ja aikavälin; valittu tarkoitus
+poistuu napauttamalla sitä uudelleen. Haun aikana kaikki kuukaudet, joissa on
+osumia, ovat auki.
 
 Yksityisajojakso näkyy sen kuukauden alla, jona se **päättyi**, samoin kuin se
 tilastoituu päättymisvuodelleen. Vuosivalinta noudattaa samaa sääntöä, mutta
 oma aikaväli löytää jakson, jos yksikin sen päivistä osuu välille.
+
+Päivämäärät näkyvät kaikissa näkymissä muodossa `5.10.2026`, vaikka puhelimen
+kieli olisi muu kuin suomi. Päivämäärävalitsin itse on puhelimen omalla kielellä.
 
 Kirjauksia ei voi muokata eikä poistaa. Lomake on rakennettu niin, että virheitä
 on hankala tehdä.
