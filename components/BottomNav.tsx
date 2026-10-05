@@ -8,6 +8,7 @@ const TABS = [
   { href: "/", label: "Kirjaa" },
   { href: "/yksityisajot", label: "Yksityisajot" },
   { href: "/tilastot", label: "Tilastot" },
+  { href: "/historia", label: "Historia" },
 ] as const;
 
 export default function BottomNav() {
@@ -30,7 +31,7 @@ export default function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex h-14 items-center justify-center px-2 text-[15px] font-medium ${
+                className={`relative flex h-14 items-center justify-center px-1 text-[15px] font-medium ${
                   active ? "text-viitta" : "text-hiljainen"
                 }`}
               >

@@ -19,7 +19,7 @@ Käyttöliittymä on suomeksi. Koodi, kommentit ja tietokantaskeema ovat englann
 
 ## Käyttö
 
-Sovelluksessa on kolme näkymää:
+Sovelluksessa on neljä näkymää:
 
 **Kirjaa** — yksittäinen ajo. Päivämäärä ja paluuaika ovat valmiina, lähtöaika
 annetaan itse. Mittarilukema matkan alussa on lukittu; sitä pääsee muuttamaan
@@ -50,6 +50,17 @@ Tilastoissa jakso näkyy muodossa `1.–2.8. · Yksityisajo · 1 000 km`.
 **Tilastot** — kuluvan vuoden kilometrit tarkoituksittain, yhteissumma, yli 6 h
 kestäneet työajot ilman käyntiä kotona tai vastaanotolla, ja kymmenen viimeisintä
 ajoa. Jos kirjauksia on useammalta vuodelta, ylhäällä näkyy vuosivalitsin.
+
+**Historia** — kaikki kirjaukset kuukausittain, uusin ensin. Uusin kuukausi on
+auki, muut avautuvat napautuksella, ja kuukauden otsikossa näkyy sen kilometrit.
+Hakukenttä löytää paikan, päivämäärän (`12.3.2026`, `3.2026`), tarkoituksen tai
+kilometrimäärän; useampi sana rajaa haun ajoihin, joissa ne kaikki esiintyvät.
+Suodatinpainikkeesta voi rajata tarkoituksen ja aikavälin. Haun aikana kaikki
+kuukaudet, joissa on osumia, ovat auki.
+
+Yksityisajojakso näkyy sen kuukauden alla, jona se **päättyi**, samoin kuin se
+tilastoituu päättymisvuodelleen. Vuosivalinta noudattaa samaa sääntöä, mutta
+oma aikaväli löytää jakson, jos yksikin sen päivistä osuu välille.
 
 Kirjauksia ei voi muokata eikä poistaa. Lomake on rakennettu niin, että virheitä
 on hankala tehdä.

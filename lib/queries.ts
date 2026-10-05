@@ -1,5 +1,6 @@
 import "server-only";
 
+import { fetchAllPages } from "@/lib/paging";
 import { db } from "@/lib/supabase";
 import type { Purpose } from "@/lib/validation";
 
@@ -90,24 +91,51 @@ export type TripSummary = {
   routeText: string | null;
 };
 
-export async function recentTrips(limit = 10): Promise<TripSummary[]> {
-  const { data, error } = await db()
-    .from("trips")
-    .select("id,trip_date,period_start_date,purpose,distance_km,route_text")
-    .order("trip_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(limit);
+const TRIP_SUMMARY_COLUMNS =
+  "id,trip_date,period_start_date,purpose,distance_km,route_text";
 
-  if (error) throw new Error(`ajohaku epäonnistui: ${error.message}`);
-
-  return (data ?? []).map((row) => ({
+function toTripSummary(row: Record<string, unknown>): TripSummary {
+  return {
     id: row.id as string,
     tripDate: row.trip_date as string,
     periodStartDate: (row.period_start_date as string | null) ?? null,
     purpose: row.purpose as Purpose,
     distanceKm: Number(row.distance_km),
     routeText: (row.route_text as string | null) ?? null,
-  }));
+  };
+}
+
+export async function recentTrips(limit = 10): Promise<TripSummary[]> {
+  const { data, error } = await db()
+    .from("trips")
+    .select(TRIP_SUMMARY_COLUMNS)
+    .order("trip_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(`ajohaku epäonnistui: ${error.message}`);
+
+  return (data ?? []).map(toTripSummary);
+}
+
+/**
+ * The whole logbook, newest first, for Historia. Read in pages because a
+ * single response stops at Supabase's row cap; `id` breaks ties so no row can
+ * fall between two pages.
+ */
+export async function allTrips(): Promise<TripSummary[]> {
+  return fetchAllPages(async (from, to) => {
+    const { data, error } = await db()
+      .from("trips")
+      .select(TRIP_SUMMARY_COLUMNS)
+      .order("trip_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to);
+
+    if (error) throw new Error(`ajohistorian haku epäonnistui: ${error.message}`);
+    return (data ?? []).map(toTripSummary);
+  });
 }
 
 /**
