@@ -9,8 +9,11 @@ import {
   routeForPurposeChange,
   validatePrivatePeriod,
   validateTrip,
+  type Commute,
   type TripInput,
 } from "@/lib/validation";
+
+const COMMUTE: Commute = { origin: "Koti", destination: "Työpaikka" };
 
 function trip(overrides: Partial<TripInput> = {}): TripInput {
   return {
@@ -51,19 +54,21 @@ describe("buildRouteText", () => {
 
 describe("the Työmatka commute, coming and going", () => {
   it("recognises the commute in both directions", () => {
-    expect(isCommuteRoute("Koti", ["Työpaikka"])).toBe(true);
-    expect(isCommuteRoute("Työpaikka", ["Koti"])).toBe(true);
+    expect(isCommuteRoute("Koti", ["Työpaikka"], COMMUTE)).toBe(true);
+    expect(isCommuteRoute("Työpaikka", ["Koti"], COMMUTE)).toBe(true);
   });
 
   it("does not recognise anything else as the commute", () => {
-    expect(isCommuteRoute("Kuopio", ["Työpaikka"])).toBe(false);
-    expect(isCommuteRoute("Koti", ["Työpaikka", "Kuopio"])).toBe(false);
-    expect(isCommuteRoute("", [""])).toBe(false);
+    expect(isCommuteRoute("Kuopio", ["Työpaikka"], COMMUTE)).toBe(false);
+    expect(isCommuteRoute("Koti", ["Työpaikka", "Kuopio"], COMMUTE)).toBe(
+      false,
+    );
+    expect(isCommuteRoute("", [""], COMMUTE)).toBe(false);
   });
 
   it("still recognises it after a reverse", () => {
     const back = reverseRoute("Koti", ["Työpaikka"]);
-    expect(isCommuteRoute(back.origin, back.route)).toBe(true);
+    expect(isCommuteRoute(back.origin, back.route, COMMUTE)).toBe(true);
   });
 
   it("treats a blank route as untouched", () => {
@@ -86,74 +91,129 @@ describe("the Työmatka commute, coming and going", () => {
   // Switching away from Työmatka clears the commute but must not eat a route
   // the user typed while Työmatka happened to be selected.
   it("distinguishes the commute from a real route typed under M", () => {
-    expect(isCommuteRoute("Koti", ["Työpaikka"])).toBe(true);
-    expect(isCommuteRoute("Koti", ["Kuopio"])).toBe(false);
+    expect(isCommuteRoute("Koti", ["Työpaikka"], COMMUTE)).toBe(true);
+    expect(isCommuteRoute("Koti", ["Kuopio"], COMMUTE)).toBe(false);
   });
 });
 
 describe("routeForPurposeChange", () => {
   const SUGGESTED = "Maaninka";
-  const COMMUTE = { origin: "Koti", route: ["Työpaikka"] };
+  const FILLED = { origin: "Koti", route: ["Työpaikka"] };
 
   it("fills in the commute when Työmatka is chosen on a blank route", () => {
-    expect(routeForPurposeChange(null, "M", "", [""], "")).toEqual(COMMUTE);
+    expect(routeForPurposeChange(null, "M", "", [""], "", COMMUTE)).toEqual(
+      FILLED,
+    );
   });
 
   it("fills it in over the page-load start-point suggestion", () => {
     expect(
-      routeForPurposeChange("T", "M", SUGGESTED, [""], SUGGESTED),
-    ).toEqual(COMMUTE);
+      routeForPurposeChange("T", "M", SUGGESTED, [""], SUGGESTED, COMMUTE),
+    ).toEqual(FILLED);
   });
 
   it("leaves a hand-typed route alone when Työmatka is chosen", () => {
     expect(
-      routeForPurposeChange("T", "M", "Kuopio", ["Iisalmi"], SUGGESTED),
+      routeForPurposeChange(
+        "T",
+        "M",
+        "Kuopio",
+        ["Iisalmi"],
+        SUGGESTED,
+        COMMUTE,
+      ),
     ).toBeNull();
   });
 
   it("restores the suggestion when leaving Työmatka", () => {
     for (const next of ["T", "Y"] as const) {
       expect(
-        routeForPurposeChange("M", next, "Koti", ["Työpaikka"], SUGGESTED),
+        routeForPurposeChange(
+          "M",
+          next,
+          "Koti",
+          ["Työpaikka"],
+          SUGGESTED,
+          COMMUTE,
+        ),
       ).toEqual({ origin: SUGGESTED, route: [""] });
     }
   });
 
   it("restores it from a reversed commute too", () => {
     expect(
-      routeForPurposeChange("M", "T", "Työpaikka", ["Koti"], SUGGESTED),
+      routeForPurposeChange(
+        "M",
+        "T",
+        "Työpaikka",
+        ["Koti"],
+        SUGGESTED,
+        COMMUTE,
+      ),
     ).toEqual({ origin: SUGGESTED, route: [""] });
   });
 
   it("keeps a route typed while Työmatka was selected", () => {
     expect(
-      routeForPurposeChange("M", "T", "Kuopio", ["Iisalmi"], SUGGESTED),
+      routeForPurposeChange(
+        "M",
+        "T",
+        "Kuopio",
+        ["Iisalmi"],
+        SUGGESTED,
+        COMMUTE,
+      ),
     ).toBeNull();
   });
 
   it("does nothing when the commute is not involved", () => {
     expect(
-      routeForPurposeChange("T", "Y", SUGGESTED, [""], SUGGESTED),
+      routeForPurposeChange("T", "Y", SUGGESTED, [""], SUGGESTED, COMMUTE),
     ).toBeNull();
   });
 
   it("does nothing when re-selecting Työmatka", () => {
     expect(
-      routeForPurposeChange("M", "M", "Koti", ["Työpaikka"], SUGGESTED),
+      routeForPurposeChange(
+        "M",
+        "M",
+        "Koti",
+        ["Työpaikka"],
+        SUGGESTED,
+        COMMUTE,
+      ),
     ).toBeNull();
   });
 
   it("survives a there-and-back-again round trip", () => {
-    const there = routeForPurposeChange("T", "M", SUGGESTED, [""], SUGGESTED)!;
-    expect(there).toEqual(COMMUTE);
+    const there = routeForPurposeChange(
+      "T",
+      "M",
+      SUGGESTED,
+      [""],
+      SUGGESTED,
+      COMMUTE,
+    )!;
+    expect(there).toEqual(FILLED);
     const back = routeForPurposeChange(
       "M",
       "T",
       there.origin,
       there.route,
       SUGGESTED,
+      COMMUTE,
     )!;
     expect(back).toEqual({ origin: SUGGESTED, route: [""] });
+  });
+
+  // No COMMUTE_DESTINATION: Työmatka is chosen like any other purpose and the
+  // route fields are never touched, in either direction.
+  it("does nothing at all when no commute is configured", () => {
+    expect(routeForPurposeChange(null, "M", "", [""], "", null)).toBeNull();
+    expect(
+      routeForPurposeChange("M", "T", "Koti", ["Työpaikka"], SUGGESTED, null),
+    ).toBeNull();
+    expect(isCommuteRoute("Koti", ["Työpaikka"], null)).toBe(false);
   });
 });
 

@@ -15,6 +15,7 @@ import {
 } from "@/lib/time";
 import {
   routeForPurposeChange,
+  type Commute,
   type Errors,
   type Purpose,
 } from "@/lib/validation";
@@ -31,6 +32,7 @@ type Props = {
   odometer: number;
   places: string[];
   suggestedOrigin: string;
+  commute: Commute;
   today: string;
   now: string;
 };
@@ -39,6 +41,7 @@ export default function TripForm({
   odometer,
   places,
   suggestedOrigin,
+  commute,
   today,
   now,
 }: Props) {
@@ -116,6 +119,7 @@ export default function TripForm({
       origin,
       route,
       suggestedOrigin,
+      commute,
     );
     if (nextRoute) {
       setOrigin(nextRoute.origin);

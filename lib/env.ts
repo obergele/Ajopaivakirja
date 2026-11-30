@@ -1,3 +1,5 @@
+import { cleanName, type Commute } from "@/lib/validation";
+
 /**
  * Reads required server-side configuration, failing loudly rather than letting
  * a missing or mangled value turn into a silent misbehaviour at request time.
@@ -10,6 +12,18 @@ export function requireEnv(name: string): string {
     );
   }
   return value;
+}
+
+/**
+ * The Työmatka shortcut's route. Where someone commutes to is personal, so it
+ * lives in the environment rather than the code. Without COMMUTE_DESTINATION
+ * the shortcut is simply off; the start point defaults to "Koti".
+ */
+export function commuteRoute(): Commute {
+  const destination = cleanName(process.env.COMMUTE_DESTINATION ?? "");
+  if (!destination) return null;
+  const origin = cleanName(process.env.COMMUTE_ORIGIN ?? "") || "Koti";
+  return { origin, destination };
 }
 
 const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$.{53}$/;

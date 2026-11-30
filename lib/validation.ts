@@ -34,18 +34,24 @@ export function buildRouteText(origin: string | null, route: string[]): string {
     .join(" → ");
 }
 
-/** Työmatka is the same commute nearly every time, so it starts filled in. */
-export const COMMUTE_ORIGIN = "Koti";
-export const COMMUTE_DESTINATION = "Työpaikka";
+/**
+ * Työmatka is the same commute nearly every time, so it starts filled in.
+ * Null when no commute is configured, which turns the shortcut off.
+ */
+export type Commute = { origin: string; destination: string } | null;
 
 /** The commute exactly as Työmatka fills it, in either direction. */
-export function isCommuteRoute(origin: string, route: string[]): boolean {
-  if (route.length !== 1) return false;
+export function isCommuteRoute(
+  origin: string,
+  route: string[],
+  commute: Commute,
+): boolean {
+  if (!commute || route.length !== 1) return false;
   const from = cleanName(origin);
   const to = cleanName(route[0]);
   return (
-    (from === COMMUTE_ORIGIN && to === COMMUTE_DESTINATION) ||
-    (from === COMMUTE_DESTINATION && to === COMMUTE_ORIGIN)
+    (from === commute.origin && to === commute.destination) ||
+    (from === commute.destination && to === commute.origin)
   );
 }
 
@@ -78,17 +84,24 @@ export function routeForPurposeChange(
   origin: string,
   route: string[],
   suggestedOrigin: string,
+  commute: Commute,
 ): { origin: string; route: string[] } | null {
+  if (!commute) return null;
+
   if (next === "M" && previous !== "M") {
     const replaceable =
       isRouteUntouched(origin, route, suggestedOrigin) ||
-      isCommuteRoute(origin, route);
+      isCommuteRoute(origin, route, commute);
     return replaceable
-      ? { origin: COMMUTE_ORIGIN, route: [COMMUTE_DESTINATION] }
+      ? { origin: commute.origin, route: [commute.destination] }
       : null;
   }
 
-  if (previous === "M" && next !== "M" && isCommuteRoute(origin, route)) {
+  if (
+    previous === "M" &&
+    next !== "M" &&
+    isCommuteRoute(origin, route, commute)
+  ) {
     return { origin: suggestedOrigin, route: [""] };
   }
 
@@ -97,8 +110,8 @@ export function routeForPurposeChange(
 
 /**
  * Turns a trip around: the last destination becomes the start point and the
- * rest run backwards. One tap between Koti → Työpaikka and Työpaikka → Koti
- * for a commute, and the genuine return leg for anything longer.
+ * rest run backwards. One tap between Koti → Työpaikka and Työpaikka → Koti for
+ * a commute, and the genuine return leg for anything longer.
  */
 export function reverseRoute(
   origin: string,

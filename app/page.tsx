@@ -1,4 +1,5 @@
 import TripForm from "@/components/TripForm";
+import { commuteRoute } from "@/lib/env";
 import { currentOdometer, recentPlaces, suggestedOrigin } from "@/lib/queries";
 import { clockInHelsinki, formatNumber, todayInHelsinki } from "@/lib/time";
 
@@ -47,6 +48,7 @@ export default async function LogTripPage({ searchParams }: Props) {
         odometer={odometer}
         places={places}
         suggestedOrigin={origin}
+        commute={commuteRoute()}
         today={todayInHelsinki()}
         now={clockInHelsinki()}
       />
