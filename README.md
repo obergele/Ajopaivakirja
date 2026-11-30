@@ -1,179 +1,184 @@
 # Ajopäiväkirja
 
-Yksityinen ajopäiväkirja yhdelle autolle ja yhdelle käyttäjälle. Ajot kirjataan
-matkan jälkeen: mittarilukema matkan alussa tulee valmiiksi edellisestä ajosta,
-sinä annat loppulukeman, ja matkan pituus lasketaan siitä.
+**A mobile-first driving logbook for one car and one driver.** Log a trip in a
+few seconds after parking, and have the yearly kilometres by purpose ready for
+the tax return.
 
-Käyttöliittymä on suomeksi. Koodi, kommentit ja tietokantaskeema ovat englanniksi.
+![Next.js 15](https://img.shields.io/badge/Next.js-15-000?logo=nextdotjs)
+![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ecf8e?logo=supabase&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss&logoColor=white)
+![Vitest](https://img.shields.io/badge/tests-121_passing-6e9f18?logo=vitest&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## Sisältö
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/kirjaa.png" width="200" alt="Logging a trip: odometer card with live distance and duration"><br><sub><b>Kirjaa</b> · log a trip</sub></td>
+    <td align="center"><img src="docs/screenshots/yksityisajot.png" width="200" alt="Logging a weekend of private driving as one period"><br><sub><b>Yksityisajot</b> · private periods</sub></td>
+    <td align="center"><img src="docs/screenshots/tilastot.png" width="200" alt="Yearly kilometres by purpose"><br><sub><b>Tilastot</b> · yearly stats</sub></td>
+    <td align="center"><img src="docs/screenshots/historia.png" width="200" alt="History searched for two words, grouped by month"><br><sub><b>Historia</b> · search & filter</sub></td>
+  </tr>
+</table>
 
-- [Käyttö](#käyttö)
-- [Kirjautuminen](#kirjautuminen)
-- [Lisääminen puhelimen kotivalikkoon](#lisääminen-puhelimen-kotivalikkoon)
-- [Mittarilukeman alkuarvon muuttaminen](#mittarilukeman-alkuarvon-muuttaminen)
-- [Salasanan vaihtaminen](#salasanan-vaihtaminen)
-- [Tunnettu rajoitus: yksityisajojen jälkikirjaus](#tunnettu-rajoitus-yksityisajojen-jälkikirjaus)
-- [Mitä sovellus ei tee](#mitä-sovellus-ei-tee)
-- [Kehitys](#kehitys)
+<sub>Screenshots use generated dummy data.</sub>
 
-## Käyttö
+The interface is in Finnish because that is who uses it. Code, comments and the
+database schema are in English. The Finnish user guide is in
+[docs/kayttoohje.md](docs/kayttoohje.md).
 
-Sovelluksessa on neljä näkymää:
+## Why
 
-**Kirjaa** — yksittäinen ajo. Päivämäärä ja paluuaika ovat valmiina, lähtöaika
-annetaan itse. Mittarilukema matkan alussa on lukittu; sitä pääsee muuttamaan
-*Muokkaa*-painikkeesta. Matka ja kesto päivittyvät sitä mukaa kun kirjoitat.
+Finnish tax practice expects work driving to be backed by a logbook: the date,
+odometer readings, route and purpose of every trip. Spreadsheets are miserable
+on a phone in a cold car, and general-purpose apps ask for far more than this
+needs. This app does one job, is in daily use, and is built so that mistakes
+are hard to make.
 
-Matkan tarkoitus on **Työajo**, **Työmatka** tai **Yksityisajo**. Työmatkaan
-täyttyy valmiiksi Koti → Työpaikka, ja *Käännä suunta* vaihtaa suunnan
-päinvastaiseksi yhdellä napautuksella.
+## Features
 
-Jos matka alkaa illalla ja päättyy puolenyön jälkeen, anna paluuajaksi vain
-kellonaika — sovellus päättelee itse, että ajo päättyi seuraavana päivänä, ja
-näyttää siitä huomautuksen. Ajo tilastoituu sille vuodelle, jona se **alkoi**.
+- **A trip in a few taps.** The starting odometer carries over from the previous
+  trip, the date and return time are prefilled, and distance and duration update
+  as you type.
+- **Three purposes:** work trip (*Työajo*), commute (*Työmatka*) and private
+  (*Yksityisajo*). Choosing the commute fills in its route, and one tap reverses
+  it for the way home.
+- **Trips past midnight just work.** Give only a clock time, and a return earlier
+  than the departure is read as the next day. The trip counts towards the day it
+  began.
+- **Private periods, not invented days.** A weekend or a holiday is one entry
+  spanning several days. The odometer only knows the distance between two
+  readings, so the app never splits it into per-day numbers nobody recorded.
+- **Yearly stats** per purpose, plus a tracked count of work trips over six hours
+  without a break.
+- **History** grouped by month, with search across places, dates (`12.3.2026`,
+  `3.2026`), purposes and distances, and filters by purpose and date range.
+- **Guard rails.** The odometer must always increase, a trip over 2 000 km needs a
+  second tap, and saved entries are immutable.
+- **Installable PWA** with Finnish date formatting regardless of the phone's
+  locale.
 
-Työajoista kysytään lisäksi, kävitkö matkan aikana kotona tai vastaanotolla.
-Tästä kertyy Tilastot-sivun seurattava luku.
+## Tech stack
 
-**Yksityisajot** — lomille ja viikonlopuille, eli jaksoille joilla ei ole yhtään
-työhön liittyvää ajoa. Anna jakson viimeinen päivä ja mittarilukema sinä päivänä.
-Jakso alkaa oletuksena seuraavasta päivästä edellisen kirjatun ajon jälkeen, ja
-alkupäivää voi muuttaa.
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 15 (App Router), React 19, Server Components and Server Actions |
+| Language | TypeScript, Zod for input validation |
+| Database | Supabase Postgres: generated columns, SQL functions, row-level security |
+| Styling | Tailwind CSS 4, IBM Plex Sans and Mono |
+| Auth | Single password (bcrypt), HS256 JWT session via `jose` |
+| Time | `date-fns-tz`, everything resolved in `Europe/Helsinki` |
+| Tests | Vitest |
+| Hosting | Vercel |
 
-Koko jakso tallentuu **yhtenä kirjauksena**, ei päiväkohtaisina riveinä. Jos ajat
-viikonlopun aikana 1 000 km, tietokantaan menee yksi rivi: 1 000 km välillä
-lauantai–sunnuntai. Kilometrejä ei jaeta päiville, koska sitä jakoa ei ole
-kirjattu mistään — mittarilukema kertoo vain matkan kahden lukeman välillä.
-Tilastoissa jakso näkyy muodossa `1.–2.8. · Yksityisajo · 1 000 km`.
+## Architecture
 
-**Tilastot** — kuluvan vuoden kilometrit tarkoituksittain, yhteissumma, yli 6 h
-kestäneet työajot ilman käyntiä kotona tai vastaanotolla, ja kymmenen viimeisintä
-ajoa. Jos kirjauksia on useammalta vuodelta, ylhäällä näkyy vuosivalitsin.
-
-**Historia** — kaikki kirjaukset kuukausittain, uusin ensin. Uusin kuukausi on
-auki, muut avautuvat napautuksella, ja kuukauden otsikossa näkyy sen kilometrit.
-Hakukenttä löytää paikan, päivämäärän (`12.3.2026`, `3.2026`), tarkoituksen tai
-kilometrimäärän; useampi sana rajaa haun ajoihin, joissa ne kaikki esiintyvät.
-Suodatinpainikkeesta voi rajata tarkoituksen ja aikavälin; valittu tarkoitus
-poistuu napauttamalla sitä uudelleen. Haun aikana kaikki kuukaudet, joissa on
-osumia, ovat auki.
-
-Yksityisajojakso näkyy sen kuukauden alla, jona se **päättyi**, samoin kuin se
-tilastoituu päättymisvuodelleen. Vuosivalinta noudattaa samaa sääntöä, mutta
-oma aikaväli löytää jakson, jos yksikin sen päivistä osuu välille.
-
-Päivämäärät näkyvät kaikissa näkymissä muodossa `5.10.2026`, vaikka puhelimen
-kieli olisi muu kuin suomi. Päivämäärävalitsin itse on puhelimen omalla kielellä.
-
-Kirjauksia ei voi muokata eikä poistaa. Lomake on rakennettu niin, että virheitä
-on hankala tehdä.
-
-## Kirjautuminen
-
-Sovelluksessa on yksi salasana eikä lainkaan käyttäjätiliä. Kirjautuminen kestää
-90 päivää ja säilyy, vaikka selain suljetaan välillä.
-
-Viisi väärää salasanaa samasta osoitteesta 15 minuutin sisällä estää yritykset
-siksi ajaksi.
-
-## Lisääminen puhelimen kotivalikkoon
-
-1. Avaa sovelluksen osoite Safarissa
-2. Jaa-painike (neliö ja nuoli ylös)
-3. **Lisää Koti-valikkoon**
-
-Tämän jälkeen sovellus avautuu omana sovelluksenaan ilman selaimen palkkeja.
-
-Sovellus **ei toimi offline-tilassa** — kirjaaminen vaatii verkkoyhteyden.
-
-## Mittarilukeman alkuarvon muuttaminen
-
-Alkuarvo on tallessa `settings`-taulussa, joten sen muuttaminen ei vaadi
-skeemamuutosta. Supabase → SQL Editor:
-
-```sql
-update settings
-set setting_value = '125590', updated_at = now()
-where setting_key = 'initial_odometer';
+```mermaid
+flowchart LR
+  phone["Phone (PWA)"] -->|HTTPS, session cookie| mw["Next.js middleware<br/>verifies JWT"]
+  mw --> rsc["Server Components<br/>(read)"]
+  mw --> sa["Server Actions<br/>(write, re-check session)"]
+  rsc --> db[("Supabase Postgres<br/>RLS on, zero policies")]
+  sa --> db
 ```
 
-**Tämä vaikuttaa vain niin kauan kuin `trips`-taulu on tyhjä.** Heti kun yksikin
-ajo on kirjattu, mittarilukema seuraa korkeinta tallennettua loppulukemaa.
+The browser never talks to Supabase and holds no database key. Every read and
+write runs on the server with the service-role key, which is only reachable from
+[`lib/supabase.ts`](lib/supabase.ts) behind a `server-only` import, so a client
+component that tried to import it would fail the build.
 
-## Salasanan vaihtaminen
+## Security model
 
-1. Luo uusi tiiviste projektin kansiossa:
+- **One password, no accounts.** Only a bcrypt hash (cost 12) is stored, in an
+  environment variable.
+- **Brute-force throttling.** Five failed attempts from one IP within a sliding
+  15-minute window block further tries from it. Attempts are recorded in
+  Postgres, and a blocked request is refused before the password is checked.
+- **Sessions** are signed JWTs in an `httpOnly`, `Secure`, `SameSite=Lax` cookie
+  that lasts 90 days.
+- **Defence in depth.** Middleware guards every page except the login screen,
+  and each Server Action checks the session again itself.
+- **Database lockdown.** Row-level security is on for every table with no
+  policies, so the public anon key can read nothing. There are no
+  `NEXT_PUBLIC_*` variables at all.
+- **Not indexed.** Pages are marked `noindex, nofollow` and `robots.txt`
+  disallows everything.
 
-   ```bash
-   node -e "console.log(require('bcryptjs').hashSync(process.argv[1], 12))" 'UUSI_SALASANA'
-   ```
+## Design decisions
 
-2. Päivitä `APP_PASSWORD_HASH` Vercelin ympäristömuuttujiin **sellaisenaan**,
-   ilman kenoviivoja.
+- **The odometer is the source of truth.** `distance_km` is a generated column
+  (`odometer_end - odometer_start`), and the current reading is the highest
+  saved end reading. Distance is never typed in, so it can never disagree with
+  the odometer.
+- **Year attribution is explicit.** A trip belongs to its local start date, and
+  a private period to the day it ended. Stats and history use the same rule, so
+  their totals always agree.
+- **Time is handled in one zone.** Timestamps are stored as `timestamptz` and
+  resolved in `Europe/Helsinki`. The tests cover trips across both DST
+  changeovers.
+- **History filters in the browser.** A year is a few hundred rows, so it loads
+  once and search never waits on the network. Reads are paged, because Supabase
+  silently truncates responses at its row cap.
+- **Configuration over hard-coding.** Personal details such as the commute route
+  come from environment variables, not the source.
+- **Known limitation.** Because the odometer chains from the highest reading, a
+  private period has to be logged before any later trip. Fixing that would need
+  a per-day odometer history, which isn't worth it for one driver.
 
-3. Käynnistä uusi julkaisu (Vercel → Deployments → Redeploy).
+## Project structure
 
-Vanhat istunnot pysyvät voimassa, koska ne on allekirjoitettu
-`SESSION_SECRET`-avaimella. Jos haluat katkaista kaikki istunnot, vaihda myös se.
+```
+app/                 routes: / (log), /yksityisajot, /tilastot, /historia, /kirjaudu
+components/          form, odometer, route and history UI
+lib/
+  actions.ts         Server Actions: login, logTrip, logPrivateDrives
+  queries.ts         all database reads
+  validation.ts      domain rules and Zod schemas
+  time.ts            Helsinki-time arithmetic, midnight and DST handling
+  history.ts         search, filtering and month grouping
+  session.ts         JWT session cookie
+supabase/migrations/ schema, SQL functions, RLS
+tests/               Vitest unit tests
+```
 
-> **Huomio `.env.local`-tiedostossa.** Next lukee ympäristötiedostot
-> dotenv-expandin läpi, joka tulkitsee `$12`:n muuttujaviittaukseksi ja katkaisee
-> bcrypt-tiivisteen. Lainausmerkit eivät auta. Paikallisesti jokainen `$` on
-> kirjoitettava muodossa `\$`. Vercelin lomakkeeseen liitetään tiiviste
-> sellaisenaan.
+## Running locally
 
-## Tunnettu rajoitus: yksityisajojen jälkikirjaus
-
-Mittarilukema ketjutetaan aina korkeimmasta tallennetusta lukemasta. Siksi
-yksityisajojakso on kirjattava **ennen** niitä myöhempiä ajoja, joiden lukema on
-jo suurempi. Jos yrität täydentää mennyttä jaksoa jälkikäteen sen jälkeen kun
-uudempi ajo on jo tallennettu, validointi hylkää kirjauksen.
-
-Yhdelle käyttäjälle tämä on siedettävää. Korjaus vaatisi päiväkohtaisen
-lukemahistorian.
-
-## Mitä sovellus ei tee
-
-Nämä on jätetty tietoisesti pois. Ne ovat samalla luonteva jatkokehityslista:
-
-- kirjausten muokkaaminen ja poistaminen
-- CSV- tai PDF-vienti verotusta varten
-- useampi ajoneuvo
-- offline-tuki
-- kartta tai GPS
-- useampi käyttäjä
-- yksityisajopäivien täydentäminen myöhemmän ajon jälkeen
-
-## Kehitys
+Requires Node.js 20+ and a Supabase project.
 
 ```bash
+git clone https://github.com/obergele/Ajopaivakirja.git
+cd Ajopaivakirja
 npm install
-npm run dev      # http://localhost:3000
-npm test         # yksikkötestit
-npm run build
-npm run icons    # luo kuvakkeet uudelleen
+cp .env.example .env.local   # then fill in the values below
+npm run dev                  # http://localhost:3000
 ```
 
-Ympäristömuuttujat, ks. `.env.example`:
+Run the SQL files in [`supabase/migrations/`](supabase/migrations/) in order in
+the Supabase SQL editor.
 
-| Muuttuja | Mikä |
+| Variable | Purpose |
 |---|---|
 | `SUPABASE_URL` | Supabase → Project Settings → API |
-| `SUPABASE_SERVICE_ROLE_KEY` | sama sivu, `service_role` — ohittaa RLS:n, vain palvelimelle |
-| `APP_PASSWORD_HASH` | bcrypt-tiiviste (cost 12) |
-| `SESSION_SECRET` | satunnainen avain istunnon allekirjoitukseen |
+| `SUPABASE_SERVICE_ROLE_KEY` | `service_role` key from the same page; server-only, bypasses RLS |
+| `APP_PASSWORD_HASH` | bcrypt hash (cost 12) of the app password; see `.env.example` |
+| `SESSION_SECRET` | random secret for signing the session |
+| `COMMUTE_ORIGIN`, `COMMUTE_DESTINATION` | optional commute route for the Työmatka shortcut |
 
-Migraatiot ajetaan järjestyksessä Supabasen SQL Editorissa kansiosta
-`supabase/migrations/`.
+In `.env.local`, escape every `$` in the bcrypt hash as `\$`, because Next's
+dotenv expansion would otherwise silently truncate it. The app checks the hash's
+shape on login and says so, instead of just reporting a wrong password.
 
-### Tietoturva
+## Tests
 
-Selain ei ole missään vaiheessa yhteydessä Supabaseen, eikä projektissa ole
-yhtään `NEXT_PUBLIC_*`-muuttujaa. Kaikilla tauluilla on RLS päällä ilman yhtään
-policyä, joten pelkkä anon-avain ei näe mitään. Kaikki luku ja kirjoitus tapahtuu
-palvelimella service role -avaimella, joka on rajattu `lib/supabase.ts`-tiedostoon
-ja `server-only`-tuonnin taakse.
+```bash
+npm test         # 121 unit tests
+npm run build    # type-check and production build
+```
 
-Sovellus on merkitty `noindex, nofollow`, ja `robots.txt` estää indeksoinnin
-kokonaan.
+The tests cover the tricky parts: trips across midnight and DST, the odometer and
+route validation rules, private-period day counting, history search and
+filtering, and paged reads.
+
+## License
+
+[MIT](LICENSE)
